@@ -195,3 +195,12 @@ The repository now contains an initial research implementation:
 The initial model is intentionally small and intended for experiments, not production use. It predicts bytes rather than words or subwords. Its output may initially look incoherent; meaningful language capability requires suitable data, training time, and evaluation. No trained VXLM weights are included in this repository yet.
 
 This implementation has been committed as source code. It has not been executed in a verified training environment as part of this repository update.
+
+
+## Train on Google Colab
+
+Open the [VXLM Tiny Colab notebook](notebooks/VXLM_Tiny_Colab.ipynb) in GitHub, then choose **Open in Colab** (or download the notebook and upload it to Colab). Select a GPU runtime if one is available and run the cells from top to bottom.
+
+The notebook uses the small public-domain Shakespeare corpus for a first pipeline test and runs 500 training steps with the tiny configuration. The resulting checkpoint is saved in the Colab runtime at `checkpoints/vxlm-tiny.pt`; download it from Colab's Files panel to keep it after the runtime disconnects.
+
+This is a first smoke-test experiment. A successful run confirms that the training pipeline executes; it does not establish production quality or broad language ability.
