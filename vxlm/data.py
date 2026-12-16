@@ -19,11 +19,11 @@ def load_tokens(path: str | Path) -> Tensor:
 def get_batch(
     tokens: Tensor, batch_size: int, block_size: int, device: torch.device
 ) -> tuple[Tensor, Tensor]:
-    if len(tokens) <= block_size:
+    if len(tokens) <= block_size + 1:
         raise ValueError(
-            f"Dataset has {len(tokens)} tokens; need more than block_size={block_size}"
+            f"Dataset has {len(tokens)} tokens; need more than block_size + 1 ({block_size + 1})"
         )
-    starts = torch.randint(len(tokens) - block_size - 1, (batch_size,))
+    starts = torch.randint(len(tokens) - block_size, (batch_size,))
     x = torch.stack([tokens[i : i + block_size] for i in starts])
     y = torch.stack([tokens[i + 1 : i + block_size + 1] for i in starts])
     return x.to(device), y.to(device)
