@@ -158,3 +158,40 @@ VXLM is intended to become a long-term VEXNOVA research and engineering project.
 ---
 
 *This README describes the project's direction and planned work. It will evolve as the implementation takes shape.*
+
+
+## 9. First implementation — VXLM Tiny
+
+The repository now contains an initial research implementation:
+
+- A reversible UTF-8 byte tokenizer (256 token IDs).
+- A decoder-only, GPT-style Transformer with causal self-attention.
+- A configurable tiny-model preset in `configs/tiny.json`.
+- A basic next-byte training loop with validation-loss reporting and checkpoint saving.
+- Initial unit tests for tokenization, model output, and context-length validation.
+
+### Run the starter experiment
+
+1. Install Python 3.10+ and the dependencies:
+
+   ```bash
+   python -m pip install -r requirements.txt
+   ```
+
+2. Place a properly licensed UTF-8 text corpus at `data/train.txt`. The starter configuration uses a context length of 128 bytes, so the corpus must be longer than that after encoding.
+
+3. Start training:
+
+   ```bash
+   python -m scripts.train --config configs/tiny.json
+   ```
+
+4. Run the tests (install `pytest` first if needed):
+
+   ```bash
+   python -m pytest
+   ```
+
+The initial model is intentionally small and intended for experiments, not production use. It predicts bytes rather than words or subwords. Its output may initially look incoherent; meaningful language capability requires suitable data, training time, and evaluation. No trained VXLM weights are included in this repository yet.
+
+This implementation has been committed as source code. It has not been executed in a verified training environment as part of this repository update.
