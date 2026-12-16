@@ -6,8 +6,10 @@ venv/
 .env
 data/raw/
 data/processed/
+data/train.txt
 checkpoints/*
 !checkpoints/README.md
 *.pt
 *.pth
+*.gguf
 .DS_Store

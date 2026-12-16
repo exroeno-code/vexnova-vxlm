@@ -38,7 +38,9 @@ class FeedForward(nn.Module):
         super().__init__()
         self.net = nn.Sequential(
             nn.Linear(config.n_embd, 4 * config.n_embd),
-            nn.GELU(),
+            # tanh-approximated GELU, as in GPT-2; this is also the form GGUF
+            # runtimes such as llama.cpp compute for GPT-2 style models.
+            nn.GELU(approximate="tanh"),
             nn.Linear(4 * config.n_embd, config.n_embd),
             nn.Dropout(config.dropout),
         )
@@ -75,6 +77,19 @@ class VXLM(nn.Module):
         self.final_norm = nn.LayerNorm(self.config.n_embd)
         self.lm_head = nn.Linear(self.config.n_embd, self.config.vocab_size, bias=False)
         self.lm_head.weight = self.token_embedding.weight
+        self.apply(self._init_weights)
+
+    @staticmethod
+    def _init_weights(module: nn.Module) -> None:
+        """GPT-style init. The output layer shares the embedding weights, so the
+        default N(0, 1) embedding init made the first predictions wildly
+        overconfident (starting loss of about 85 instead of ln(256) = 5.55)."""
+        if isinstance(module, nn.Linear):
+            nn.init.normal_(module.weight, mean=0.0, std=0.02)
+            if module.bias is not None:
+                nn.init.zeros_(module.bias)
+        elif isinstance(module, nn.Embedding):
+            nn.init.normal_(module.weight, mean=0.0, std=0.02)
 
     def forward(
         self, idx: torch.Tensor, targets: torch.Tensor | None = None

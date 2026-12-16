@@ -6,7 +6,7 @@ VXLM is the project to research, design, build, train, and evaluate a VEXNOVA la
 
 VXLM is separate from **VEXNOVA Intelligence**. VEXNOVA Intelligence is the wider platform for memory, planning, orchestration, agents, permissions, and task execution. VXLM is the language-model project that may eventually provide an intelligence layer for that platform and other applications.
 
-> **Project status: Initial setup.** This repository is currently a clean starting point. The model architecture, tokenizer, datasets, training pipeline, weights, and evaluation suite have not yet been implemented or published here. The roadmap below describes intended work, not completed capabilities.
+> **Project status: early research prototype.** A tiny byte-level model (VXLM Tiny, about 0.84 million parameters) trains end to end on a CPU and can be exported to GGUF. It is a pipeline test, not a capable language model: its output is not coherent text. The roadmap below describes intended work, not completed capabilities. See [section 9](#9-first-implementation--vxlm-tiny) for exactly what has been verified.
 
 ---
 
@@ -125,14 +125,15 @@ Large datasets, model weights, checkpoints, credentials, and other generated art
 | --- | --- |
 | Repository created | Complete |
 | Project README | Initial documentation |
-| Research and architecture decision | Pending |
-| Tokenizer | Not implemented |
-| Dataset pipeline | Not implemented |
-| Model architecture | Not implemented |
-| Training pipeline | Not implemented |
-| Evaluation suite | Not implemented |
-| Trained VXLM weights | Not available |
-| Inference API | Not implemented |
+| Research and architecture decision | Prototype chosen: GPT-style decoder, byte vocabulary |
+| Tokenizer | Byte tokenizer only (256 IDs); no learned subword tokenizer yet |
+| Dataset pipeline | Minimal: one text file, fixed 90/10 split; no deduplication or provenance tooling |
+| Model architecture | Implemented and tested (VXLM Tiny, 842,496 parameters) |
+| Training pipeline | Implemented; run on CPU for 1000 steps (see section 9) |
+| Evaluation suite | Validation loss only; no benchmarks |
+| GGUF export | Implemented (f32, f16, q8_0); checked against a numpy reference, not yet run in llama.cpp |
+| Trained VXLM weights | A 1000-step research checkpoint exists locally; not published and not a usable model |
+| Inference API | Not implemented (`scripts/generate.py` samples text from a checkpoint) |
 
 This table is intentionally conservative and should be updated only when work is actually completed and verified.
 
@@ -165,10 +166,12 @@ VXLM is intended to become a long-term VEXNOVA research and engineering project.
 The repository now contains an initial research implementation:
 
 - A reversible UTF-8 byte tokenizer (256 token IDs).
-- A decoder-only, GPT-style Transformer with causal self-attention.
+- A decoder-only, GPT-style Transformer with causal self-attention, tanh GELU, GPT-style weight initialisation and tied input/output embeddings.
 - A configurable tiny-model preset in `configs/tiny.json`.
 - A basic next-byte training loop with validation-loss reporting and checkpoint saving.
-- Initial unit tests for tokenization, model output, and context-length validation.
+- `scripts/generate.py` to sample text from a checkpoint.
+- `scripts/export_gguf.py` to convert a checkpoint to GGUF (see below).
+- Unit tests for tokenization, the model, weight initialisation and the GGUF export.
 
 ### Run the starter experiment
 
@@ -186,15 +189,51 @@ The repository now contains an initial research implementation:
    python -m scripts.train --config configs/tiny.json
    ```
 
-4. Run the tests (install `pytest` first if needed):
+4. Run the tests:
 
    ```bash
    python -m pytest
    ```
 
-The initial model is intentionally small and intended for experiments, not production use. It predicts bytes rather than words or subwords. Its output may initially look incoherent; meaningful language capability requires suitable data, training time, and evaluation. No trained VXLM weights are included in this repository yet.
+5. Sample text from the checkpoint:
 
-This implementation has been committed as source code. It has not been executed in a verified training environment as part of this repository update.
+   ```bash
+   python -m scripts.generate --checkpoint checkpoints/vxlm-tiny.pt --prompt "ROMEO:" --seed 1
+   ```
+
+The initial model is intentionally small and intended for experiments, not production use. It predicts bytes rather than words or subwords. Meaningful language capability requires suitable data, training time, and evaluation. No trained VXLM weights are included in this repository.
+
+### Verified results (CPU, 1000 steps)
+
+Run on 16 December 2026 with `configs/tiny.json` on the public-domain Tiny Shakespeare corpus (1,115,394 bytes), seed 42, 2 CPU threads. Training took about 4 minutes.
+
+| Version | Starting loss | Validation loss at step 1000 |
+| --- | --- | --- |
+| Before the initialisation fix | about 81 | 2.565 |
+| Current code | 5.2 | **2.207** |
+
+Loss is in nats per byte; guessing uniformly over 256 bytes gives 5.55. The earlier code started far above that because the output layer shares its weights with an embedding that was initialised with standard deviation 1.0. This is a single seed, so treat the gap as strong evidence rather than a measured average.
+
+After 1000 steps the model produces Shakespeare-like letter patterns and some real words ("the", "hath", "our"), but not coherent sentences. That is expected at this size and training length.
+
+On a CPU-only machine, expect training time to scale with the hardware. For anything larger than a few million parameters, use a GPU (see the Colab notebook below).
+
+### Export to GGUF
+
+```bash
+python -m scripts.export_gguf --checkpoint checkpoints/vxlm-tiny.pt \
+    --output checkpoints/vxlm-tiny-f16.gguf --dtype f16
+```
+
+`--dtype` is `f32` (about 3.3 MiB), `f16` (about 1.7 MiB) or `q8_0` (about 0.9 MiB).
+
+VXLM is a GPT-2 style network, so the file uses llama.cpp's `gpt2` architecture. The vocabulary is the 256 bytes written in GPT-2's byte-to-unicode alphabet, so token ID `i` is byte `i`, with a single placeholder merge that never changes tokenization.
+
+What has been verified, and what has not:
+
+- **Verified:** the exported tensors, shapes and metadata are read back with the `gguf` package and run through an independent numpy implementation of the architecture (`vxlm/gguf_check.py`). On held-out Shakespeare text it matches PyTorch: identical loss to four decimals for f32 and f16, within 0.0003 for q8_0, and the same greedy continuation. The tests include negative controls showing the comparison fails for wrong or mis-mapped weights.
+- **Not verified:** loading the file in llama.cpp or another GGUF runtime. Please try it there before relying on it, for example with `llama-cli -m checkpoints/vxlm-tiny-f16.gguf -p "ROMEO:" -c 128 --temp 0`, and report any loader error. The tokenizer metadata (merges entry and `gpt-2` pre-tokenizer name) is the most likely place for a runtime to disagree.
+- The context length is 128 bytes, so run runtimes with `-c 128` or smaller.
 
 
 ## Train on Google Colab
