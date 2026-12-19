@@ -1,4 +1,6 @@
 import pytest
+from urllib.error import HTTPError
+from unittest.mock import patch
 
 from scripts.chat_ollama import (\n    build_company_user_message,\n    build_knowledge_search_request,\n    build_messages,\n    build_payload,\n    format_company_knowledge,\n    model_is_available,\n    validate_intelligence_url,\n    validate_local_host,\n)
 
@@ -134,3 +136,43 @@ def test_company_knowledge_format_caps_excerpt_and_context():
     context = format_company_knowledge(items)
     assert len(context) < 1500
     assert len(context.split("X", 1)[-1]) > 0
+
+
+def test_company_search_rejects_redirect_without_exposing_token():
+    token = "vxlm-chat.super-secret-value"
+    redirect = HTTPError(
+        "https://vexnova-api.example.com/knowledge/search",
+        302,
+        "Found",
+        {},
+        None,
+    )
+    with patch("scripts.chat_ollama.build_opener") as opener_factory:
+        opener_factory.return_value.open.side_effect = redirect
+        with pytest.raises(RuntimeError, match="redirected") as error:
+            search_company_knowledge(
+                "https://vexnova-api.example.com",
+                token,
+                "What is the VEXNOVA project status?",
+            )
+    assert token not in str(error.value)
+
+
+def test_company_search_reports_auth_failure_without_leaking_response_body():
+    token = "vxlm-chat.super-secret-value"
+    denied = HTTPError(
+        "https://vexnova-api.example.com/knowledge/search",
+        403,
+        "Forbidden",
+        {},
+        None,
+    )
+    with patch("scripts.chat_ollama.build_opener") as opener_factory:
+        opener_factory.return_value.open.side_effect = denied
+        with pytest.raises(RuntimeError, match="denied") as error:
+            search_company_knowledge(
+                "https://vexnova-api.example.com",
+                token,
+                "What is the VEXNOVA project status?",
+            )
+    assert token not in str(error.value)
