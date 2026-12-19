@@ -1,3 +1,4 @@
+import pytest
 import torch
 
 from vxlm.config import ModelConfig
@@ -31,3 +32,26 @@ def test_model_rejects_long_context():
         assert "exceeds block size" in str(error)
     else:
         raise AssertionError("Expected a ValueError for an oversized context")
+
+
+def test_generate_preserves_training_mode_and_supports_top_k():
+    config = ModelConfig(block_size=8, n_embd=16, n_head=2, n_layer=1, dropout=0.1)
+    model = VXLM(config).train()
+    prompt = torch.tensor([[ord("R"), ord("O")]], dtype=torch.long)
+    generated = model.generate(prompt, max_new_tokens=3, temperature=0.8, top_k=40)
+    assert generated.shape == (1, 5)
+    assert model.training
+
+
+def test_generate_rejects_invalid_sampling_arguments():
+    config = ModelConfig(block_size=8, n_embd=16, n_head=2, n_layer=1)
+    model = VXLM(config)
+    prompt = torch.tensor([[ord("R")]], dtype=torch.long)
+    for kwargs in (
+        {"max_new_tokens": -1},
+        {"max_new_tokens": 1, "temperature": 0.0},
+        {"max_new_tokens": 1, "temperature": float("nan")},
+        {"max_new_tokens": 1, "top_k": 0},
+    ):
+        with pytest.raises(ValueError):
+            model.generate(prompt, **kwargs)

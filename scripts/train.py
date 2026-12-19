@@ -1,6 +1,7 @@
 """Train VXLM on a UTF-8 corpus, with safe checkpoint resumption."""
 import argparse
 import json
+import math
 from pathlib import Path
 import torch
 from vxlm.config import ModelConfig
@@ -17,14 +18,34 @@ def _validate_settings(settings: dict) -> None:
         value = settings[key]
         if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
             raise ValueError(f"{key} must be a positive integer")
-    if not isinstance(settings["learning_rate"], (int,float)) or settings["learning_rate"] <= 0:
-        raise ValueError("learning_rate must be greater than zero")
-    if not isinstance(settings["weight_decay"], (int,float)) or settings["weight_decay"] < 0:
-        raise ValueError("weight_decay cannot be negative")
+    for key, minimum in (("learning_rate", 0.0), ("weight_decay", 0.0)):
+        value = settings[key]
+        if not isinstance(value, (int, float)) or isinstance(value, bool) or not math.isfinite(value):
+            raise ValueError(f"{key} must be a finite number")
+        if value < minimum or (key == "learning_rate" and value == 0):
+            raise ValueError(f"{key} must be {'greater than zero' if key == 'learning_rate' else 'non-negative'}")
     if not isinstance(settings["seed"], int) or isinstance(settings["seed"], bool):
         raise ValueError("seed must be an integer")
-    if not isinstance(settings["device"], str) or not settings["device"]:
+    if not isinstance(settings["device"], str) or not settings["device"].strip():
         raise ValueError("device must be a non-empty device name")
+
+    run_name = settings.get("run_name", "vxlm-tiny")
+    if (not isinstance(run_name, str) or not run_name.strip() or run_name in (".", "..")
+            or "/" in run_name or "\\" in run_name):
+        raise ValueError("run_name must be a non-empty filename component without path separators")
+    lr_schedule = settings.get("lr_schedule", "constant")
+    if lr_schedule not in ("constant", "cosine"):
+        raise ValueError("lr_schedule must be 'constant' or 'cosine'")
+    warmup_steps = settings.get("warmup_steps", 0)
+    if not isinstance(warmup_steps, int) or isinstance(warmup_steps, bool) or warmup_steps < 0:
+        raise ValueError("warmup_steps must be a non-negative integer")
+    if warmup_steps >= settings["max_steps"]:
+        raise ValueError("warmup_steps must be smaller than max_steps")
+    min_lr_ratio = settings.get("min_lr_ratio", 0.1)
+    if (not isinstance(min_lr_ratio, (int, float)) or isinstance(min_lr_ratio, bool)
+            or not math.isfinite(min_lr_ratio) or not 0 <= min_lr_ratio <= 1):
+        raise ValueError("min_lr_ratio must be a finite number between 0 and 1")
+
     ModelConfig(block_size=settings["block_size"], n_embd=settings["n_embd"], n_head=settings["n_head"], n_layer=settings["n_layer"], dropout=settings["dropout"])
 
 def resolve_device(name: str) -> torch.device:
@@ -53,9 +74,11 @@ def evaluate(model, train_tokens, val_tokens, config, device):
     model.train(was_training)
     return results
 
-def save_checkpoint(path: Path, model, optimizer, step: int, model_config, metrics, seed: int):
+def save_checkpoint(path: Path, model, optimizer, step: int, model_config, metrics, seed: int, training_config: dict | None = None):
     """Write atomically so interruption cannot leave a partial checkpoint."""
     payload = {"format_version":2,"step":step,"model_state_dict":model.state_dict(),"model_config":model_config.__dict__,"optimizer_state_dict":optimizer.state_dict(),"metrics":metrics,"seed":seed,"torch_rng_state":torch.get_rng_state()}
+    if training_config is not None:
+        payload["training_config"] = training_config
     if torch.cuda.is_available():
         payload["cuda_rng_states"] = torch.cuda.get_rng_state_all()
     temporary = path.with_name(path.name + ".tmp")
@@ -109,6 +132,20 @@ def main() -> None:
         model.load_state_dict(checkpoint["model_state_dict"])
         if "optimizer_state_dict" not in checkpoint:
             raise ValueError("Checkpoint does not contain optimizer state and cannot be resumed")
+        saved_training_config = checkpoint.get("training_config")
+        if saved_training_config is not None:
+            current_training_config = {
+                "lr_schedule": lr_schedule,
+                "learning_rate": settings["learning_rate"],
+                "max_steps": settings["max_steps"],
+                "warmup_steps": warmup_steps,
+                "min_lr_ratio": min_lr_ratio,
+            }
+            if (saved_training_config.get("lr_schedule") == "cosine" or lr_schedule == "cosine") and saved_training_config != current_training_config:
+                raise ValueError(
+                    "Learning-rate schedule settings differ from the checkpoint; "
+                    "resume with the original schedule and max_steps"
+                )
         optimizer.load_state_dict(checkpoint["optimizer_state_dict"])
         start_step = int(checkpoint["step"])
         if start_step < 0:
@@ -125,6 +162,13 @@ def main() -> None:
             if "val" in best_metrics:
                 best_val = best_metrics["val"]
                 best_step = int(best_checkpoint["step"])
+    training_config = {
+        "lr_schedule": lr_schedule,
+        "learning_rate": settings["learning_rate"],
+        "max_steps": settings["max_steps"],
+        "warmup_steps": warmup_steps,
+        "min_lr_ratio": min_lr_ratio,
+    }
     print(f"Training VXLM on {device}; parameters: {sum(p.numel() for p in model.parameters()):,}; starting step: {start_step}")
     for step in range(start_step + 1, settings["max_steps"] + 1):
         model.train()
@@ -145,10 +189,10 @@ def main() -> None:
         if step == start_step + 1 or step % settings["eval_interval"] == 0 or step == settings["max_steps"]:
             metrics = evaluate(model, train_tokens, val_tokens, settings, device)
             print(f"step {step}: lr={lr:.2e}, train_loss={metrics['train']:.4f}, val_loss={metrics['val']:.4f}")
-            save_checkpoint(checkpoint_path, model, optimizer, step, model_config, metrics, seed)
+            save_checkpoint(checkpoint_path, model, optimizer, step, model_config, metrics, seed, training_config)
             if metrics["val"] < best_val:
                 best_val, best_step = metrics["val"], step
-                save_checkpoint(best_path, model, optimizer, step, model_config, metrics, seed)
+                save_checkpoint(best_path, model, optimizer, step, model_config, metrics, seed, training_config)
 
     print(f"Best validation loss: {best_val:.4f} at step {best_step} (checkpoint: {best_path})")
 

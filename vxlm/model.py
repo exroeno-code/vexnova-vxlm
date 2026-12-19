@@ -1,5 +1,7 @@
 """Small decoder-only Transformer language model (GPT-style)."""
 
+import math
+
 import torch
 from torch import nn
 from torch.nn import functional as F
@@ -112,16 +114,35 @@ class VXLM(nn.Module):
 
     @torch.no_grad()
     def generate(
-        self, idx: torch.Tensor, max_new_tokens: int, temperature: float = 1.0
+        self,
+        idx: torch.Tensor,
+        max_new_tokens: int,
+        temperature: float = 1.0,
+        top_k: int | None = None,
     ) -> torch.Tensor:
-        if temperature <= 0:
-            raise ValueError("temperature must be greater than zero")
+        if not isinstance(max_new_tokens, int) or isinstance(max_new_tokens, bool) or max_new_tokens < 0:
+            raise ValueError("max_new_tokens must be a non-negative integer")
+        if not isinstance(temperature, (int, float)) or isinstance(temperature, bool) or not math.isfinite(temperature) or temperature <= 0:
+            raise ValueError("temperature must be a finite number greater than zero")
+        if top_k is not None and (not isinstance(top_k, int) or isinstance(top_k, bool) or top_k < 1):
+            raise ValueError("top_k must be a positive integer")
+        if idx.ndim != 2 or idx.size(1) == 0:
+            raise ValueError("idx must be a non-empty two-dimensional token tensor")
+
+        was_training = self.training
         self.eval()
-        for _ in range(max_new_tokens):
-            context = idx[:, -self.config.block_size :]
-            logits, _ = self(context)
-            logits = logits[:, -1, :] / temperature
-            probabilities = F.softmax(logits, dim=-1)
-            next_token = torch.multinomial(probabilities, num_samples=1)
-            idx = torch.cat((idx, next_token), dim=1)
+        try:
+            for _ in range(max_new_tokens):
+                context = idx[:, -self.config.block_size :]
+                logits, _ = self(context)
+                logits = logits[:, -1, :] / temperature
+                if top_k is not None:
+                    k = min(top_k, logits.size(-1))
+                    cutoff = torch.topk(logits, k, dim=-1).values[:, -1, None]
+                    logits = logits.masked_fill(logits < cutoff, float("-inf"))
+                probabilities = F.softmax(logits, dim=-1)
+                next_token = torch.multinomial(probabilities, num_samples=1)
+                idx = torch.cat((idx, next_token), dim=1)
+        finally:
+            self.train(was_training)
         return idx
