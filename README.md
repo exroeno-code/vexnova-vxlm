@@ -135,7 +135,7 @@ Large datasets, model weights, checkpoints, credentials, and other generated art
 | Project README | Initial documentation |
 | Research and architecture decision | Prototype chosen: GPT-style decoder, byte vocabulary |
 | Tokenizer | Byte tokenizer only (256 IDs); no learned subword tokenizer yet |
-| Dataset pipeline | Minimal: one text file, fixed 90/10 split; no deduplication or provenance tooling |
+| Dataset pipeline | Deterministic TinyStories sampling, exact-story deduplication, and manifest/hash validation; training still uses a contiguous 90/10 byte split without a document-level test set |
 | Model architecture | Implemented and tested (VXLM Tiny, 842,496 parameters) |
 | Training pipeline | Implemented; run on CPU for 1000 steps (see section 9) |
 | Evaluation suite | Validation loss only; no benchmarks |
@@ -190,7 +190,13 @@ The repository now contains an initial research implementation:
    python -m pip install -r requirements.txt
    ```
 
-2. Place a properly licensed UTF-8 text corpus at `data/train.txt`. The starter configuration uses a context length of 128 bytes, so the corpus must be longer than that after encoding.
+2. Place a UTF-8 text corpus at `data/train.txt`. Copy `data/manifest.example.json` to `data/manifest.json`, then fill it with verified corpus provenance, permitted-use details, processing history, limitations, exact byte count, and SHA-256. See [`data/README.md`](data/README.md); the manifest records claims but does not independently establish that a license permits training. The starter configuration uses a context length of 128 bytes, so the corpus must be longer than that after encoding.
+
+   Validate the corpus and manifest before training:
+
+   ```bash
+   python -m scripts.validate_corpus --corpus data/train.txt --manifest data/manifest.json
+   ```
 
 3. Start training:
 
@@ -198,13 +204,13 @@ The repository now contains an initial research implementation:
    python -m scripts.train --config configs/tiny.json
    ```
 
-   Training checkpoints are written atomically to `checkpoints/vxlm-tiny.pt` and include optimizer state. To continue an interrupted run, keep the same model configuration, increase `max_steps` in the JSON config, then run:
+   Training checkpoints are written atomically to `checkpoints/vxlm-tiny.pt` and include optimizer state and run provenance: corpus and manifest hashes, corpus byte/token counts, split sizes, config hash, source revision and code fingerprint, runtime versions, and dirty-tree status. To continue an interrupted run, keep the corpus, manifest, source code, and training settings unchanged; increase only `max_steps` in the JSON config, then run:
 
    ```bash
    python -m scripts.train --config configs/tiny.json --resume
    ```
 
-   `max_steps` is the target total step, not the number of additional steps. Resume is rejected when the checkpoint architecture differs or the target step has already been reached.
+   `max_steps` is the target total step, not the number of additional steps. Resume is rejected when the checkpoint architecture, corpus/manifest, Python source, or tracked training settings differ, or when the target step has already been reached. Legacy checkpoints without run provenance cannot be resumed by the updated trainer. With a cosine schedule, increasing `max_steps` changes the remaining decay horizon; record that change when comparing experiments.
 
 4. Run the tests:
 

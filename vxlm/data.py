@@ -9,7 +9,9 @@ def load_tokens(path: str | Path) -> Tensor:
     source = Path(path)
     if not source.is_file():
         raise FileNotFoundError(f"Training data file not found: {source}")
-    encoded = ByteTokenizer().encode(source.read_text(encoding="utf-8"))
+    # Decode bytes directly rather than using text-mode newline translation;
+    # re-encoding this string must preserve the exact corpus byte stream.
+    encoded = ByteTokenizer().encode(source.read_bytes().decode("utf-8", errors="strict"))
     if len(encoded) < 2:
         raise ValueError("Training text must contain at least two UTF-8 bytes")
     return torch.tensor(encoded, dtype=torch.long)

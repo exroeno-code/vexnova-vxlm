@@ -1,0 +1,19 @@
+{
+  "seed": 42,
+  "device": "auto",
+  "data_path": "data/train.txt",
+  "manifest_path": "data/manifest.json",
+  "output_dir": "checkpoints",
+  "run_name": "vxlm-tiny-tinystories-10k",
+  "batch_size": 16,
+  "block_size": 128,
+  "max_steps": 1000,
+  "eval_interval": 100,
+  "eval_batches": 20,
+  "learning_rate": 0.0003,
+  "weight_decay": 0.1,
+  "n_embd": 128,
+  "n_head": 4,
+  "n_layer": 4,
+  "dropout": 0.1
+}

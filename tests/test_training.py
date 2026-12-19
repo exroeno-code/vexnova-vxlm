@@ -1,4 +1,5 @@
 import json
+import hashlib
 import subprocess
 import sys
 
@@ -11,11 +12,27 @@ from scripts.train import _validate_settings
 def _config(tmp_path, max_steps):
     corpus = tmp_path / "corpus.txt"
     corpus.write_text(("VXLM research corpus. " * 200), encoding="utf-8")
+    corpus_bytes = corpus.read_bytes()
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps({
+        "schema_version": 1,
+        "corpus_name": "Synthetic VXLM test fixture",
+        "source": "Generated in test_training.py",
+        "license": "Test fixture; not for distribution",
+        "permitted_use": "Automated test only",
+        "retrieved_at_utc": "2026-01-01T00:00:00+00:00",
+        "languages": ["English-like synthetic text"],
+        "processing_steps": ["Repeated fixed test string"],
+        "known_limitations": ["Synthetic fixture, not a real training corpus"],
+        "content_bytes": len(corpus_bytes),
+        "content_sha256": hashlib.sha256(corpus_bytes).hexdigest(),
+    }), encoding="utf-8")
     output = tmp_path / "checkpoints"
     config = {
         "seed": 7,
         "device": "cpu",
         "data_path": str(corpus),
+        "manifest_path": str(manifest),
         "output_dir": str(output),
         "batch_size": 2,
         "block_size": 8,
@@ -49,6 +66,11 @@ def test_training_checkpoint_can_resume(tmp_path):
     first = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
     assert first["step"] == 2
     assert "optimizer_state_dict" in first
+    assert first["format_version"] == 3
+    assert first["run_metadata"]["data"]["corpus_sha256"] == hashlib.sha256(
+        (tmp_path / "corpus.txt").read_bytes()
+    ).hexdigest()
+    assert first["run_metadata"]["source"]["python_source_sha256"]
 
     config_path, _ = _config(tmp_path, max_steps=3)
     _run(config_path, "--resume")

@@ -25,3 +25,8 @@ def test_load_tokens_preserves_utf8_bytes(tmp_path):
     path = tmp_path / "corpus.txt"
     path.write_text("VXLM 🚀", encoding="utf-8")
     assert load_tokens(path).tolist() == list("VXLM 🚀".encode("utf-8"))
+
+def test_load_tokens_preserves_crlf_bytes(tmp_path):
+    path = tmp_path / "corpus.txt"
+    path.write_bytes(b"line one\r\nline two")
+    assert load_tokens(path).tolist() == list(path.read_bytes())

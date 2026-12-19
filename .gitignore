@@ -7,6 +7,7 @@ venv/
 data/raw/
 data/processed/
 data/train.txt
+data/manifest.json
 checkpoints/*
 !checkpoints/README.md
 *.pt
