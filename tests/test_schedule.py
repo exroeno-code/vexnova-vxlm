@@ -25,6 +25,16 @@ def test_no_warmup_starts_at_peak():
     assert get_lr(1, 100, 1.0, warmup_steps=0) == pytest.approx(1.0, rel=1e-3)
 
 
-def test_zero_or_degenerate_horizons_do_not_divide_by_zero():
+def test_zero_horizon_returns_floor_without_division():
     assert get_lr(1, 0, 1.0) == pytest.approx(0.1)
-    assert get_lr(1, 10, 1.0, warmup_steps=10) == pytest.approx(0.1)
+
+
+def test_warmup_must_end_before_decay_horizon():
+    with pytest.raises(ValueError, match="smaller than max_steps"):
+        get_lr(1, 10, 1.0, warmup_steps=10)
+
+
+@pytest.mark.parametrize("ratio", [-0.1, 1.1, float("nan"), float("inf")])
+def test_invalid_min_lr_ratio_is_rejected(ratio):
+    with pytest.raises(ValueError, match="min_lr_ratio"):
+        get_lr(1, 100, 1.0, min_lr_ratio=ratio)
