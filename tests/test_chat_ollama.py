@@ -48,3 +48,11 @@ def test_model_is_available_handles_default_latest_tag():
         "vexnova-assistant", {"models": [{"name": "vexnova-assistant:latest"}]}
     )
     assert not model_is_available("qwen3:1.7b", {"models": []})
+
+def test_build_messages_requires_at_least_one_history_turn():
+    with pytest.raises(ValueError, match="at least 1"):
+        build_messages("system", [], max_turns=0)
+
+
+def test_model_is_available_rejects_malformed_tags_response():
+    assert not model_is_available("vexnova-assistant", {"models": None})
