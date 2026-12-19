@@ -91,6 +91,12 @@ A separate project repository describes VEXNOVA Intelligence as the intelligent-
 ### VXLM — VEXNOVA Language Model
 VXLM is a separate language-model research project. Its public README describes a tiny byte-level decoder-only Transformer used to validate a training pipeline. The README explicitly says the current model is not a capable language model and does not produce coherent general-purpose responses.
 
+### Current VXLM Tiny Q8_0 artifact profile
+
+The current owner-supplied runtime profile names the GGUF artifact `vxlm-tiny-q8_0.gguf`. It reports a 128-token context, 128-token training context, 941 KB file size, 842.50K parameters, 128 embedding dimensions, 256 vocabulary tokens, and vocabulary type 2. The associated llama.cpp runtime report lists 4 parallel slots and build info `b1785561611-c588c4f47`.
+
+Parallel slots and build info describe the runtime/build environment, not the model weights. File size and runtime information were supplied by the model owner and were not independently re-read from the GGUF binary in this documentation update. See the [VXLM Tiny Q8_0 model card](../../../../model-card/vxlm-tiny-q8_0.md) for the complete profile and caveats.
+
 ### VEXNOVA AI Skills Archive
 The archive is a structured library of reusable skills and workflows for AI agents, developers, researchers, traders, and builders. Its README warns that skills may have platform-specific conventions, dependencies, licenses, and safety requirements; the archive is not a universal skill installer.
 
