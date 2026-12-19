@@ -131,7 +131,7 @@ Large datasets, model weights, checkpoints, credentials, and other generated art
 | Model architecture | Implemented and tested (VXLM Tiny, 842,496 parameters) |
 | Training pipeline | Implemented; run on CPU for 1000 steps (see section 9) |
 | Evaluation suite | Validation loss only; no benchmarks |
-| GGUF export | Implemented (f32, f16, q8_0); checked against a numpy reference, not yet run in llama.cpp |
+| GGUF export | Implemented (f32, f16, q8_0); checked against a numpy reference; the q8_0 file of the 1000-step checkpoint loads and generates in the llama.cpp web server (f32 and f16 not yet tried there) |
 | Trained VXLM weights | A 1000-step research checkpoint exists locally; not published and not a usable model |
 | Inference API | Not implemented (`scripts/generate.py` samples text from a checkpoint) |
 
@@ -226,6 +226,27 @@ After 1000 steps the model produces Shakespeare-like letter patterns and some re
 
 On a CPU-only machine, expect training time to scale with the hardware. For anything larger than a few million parameters, use a GPU (see the Colab notebook below).
 
+### Longer run: `configs/small.json`
+
+Run the larger preset with:
+
+```bash
+python -m scripts.train --config configs/small.json
+```
+
+It trains about 4.8 million parameters. The latest checkpoint is saved to `checkpoints/vxlm-small.pt`, and the lowest-validation-loss checkpoint to `checkpoints/vxlm-small-best.pt`. Export the best checkpoint with:
+
+```bash
+python -m scripts.export_gguf --checkpoint checkpoints/vxlm-small-best.pt \
+    --output checkpoints/vxlm-small-q8_0.gguf --dtype q8_0
+```
+
+Optional configuration keys are `run_name` (default `vxlm-tiny`), `lr_schedule` (`constant` by default, or `cosine`), `warmup_steps` (default 0), and `min_lr_ratio` (default 0.1).
+
+Results for this preset have not been recorded yet.
+
+**Prompting note:** VXLM is a base model trained only on Shakespeare, not a chat model. Prompts like "hii" produce noise. Use raw completion with a prompt such as `ROMEO:` and a temperature of 0.7 to 0.8.
+
 ### Export to GGUF
 
 ```bash
@@ -240,7 +261,8 @@ VXLM is a GPT-2 style network, so the file uses llama.cpp's `gpt2` architecture.
 What has been verified, and what has not:
 
 - **Verified:** the exported tensors, shapes and metadata are read back with the `gguf` package and run through an independent numpy implementation of the architecture (`vxlm/gguf_check.py`). On held-out Shakespeare text it matches PyTorch: identical loss to four decimals for f32 and f16, within 0.0003 for q8_0, and the same greedy continuation. The tests include negative controls showing the comparison fails for wrong or mis-mapped weights.
-- **Not verified:** loading the file in llama.cpp or another GGUF runtime. Please try it there before relying on it, for example with `llama-cli -m checkpoints/vxlm-tiny-f16.gguf -p "ROMEO:" -c 128 --temp 0`, and report any loader error. The tokenizer metadata (merges entry and `gpt-2` pre-tokenizer name) is the most likely place for a runtime to disagree.
+- **Verified in llama.cpp (19 December 2026):** the q8_0 file (842.50K parameters, 128-token context) of the 1000-step checkpoint loads and generates text in the llama.cpp web server. Its output is incoherent, as expected.
+- **Not yet verified:** f32/f16 files and other GGUF runtimes.
 - The context length is 128 bytes, so run runtimes with `-c 128` or smaller.
 
 

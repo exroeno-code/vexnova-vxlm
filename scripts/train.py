@@ -6,6 +6,7 @@ import torch
 from vxlm.config import ModelConfig
 from vxlm.data import get_batch, load_tokens
 from vxlm.model import VXLM
+from vxlm.schedule import get_lr
 
 def _validate_settings(settings: dict) -> None:
     required = ("seed","device","data_path","output_dir","batch_size","block_size","max_steps","eval_interval","eval_batches","learning_rate","weight_decay","n_embd","n_head","n_layer","dropout")
@@ -68,10 +69,16 @@ def save_checkpoint(path: Path, model, optimizer, step: int, model_config, metri
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", default="configs/tiny.json")
-    parser.add_argument("--resume", action="store_true", help="resume from <output_dir>/vxlm-tiny.pt")
+    parser.add_argument("--resume", action="store_true", help="resume from <output_dir>/<run_name>.pt")
     args = parser.parse_args()
     settings = json.loads(Path(args.config).read_text(encoding="utf-8"))
     _validate_settings(settings)
+    run_name = settings.get("run_name", "vxlm-tiny")
+    lr_schedule = settings.get("lr_schedule", "constant")
+    warmup_steps = settings.get("warmup_steps", 0)
+    min_lr_ratio = settings.get("min_lr_ratio", 0.1)
+    if lr_schedule not in ("constant", "cosine"):
+        raise ValueError(f"Unknown lr_schedule {lr_schedule!r}; use 'constant' or 'cosine'")
     seed = settings["seed"]
     torch.manual_seed(seed)
     device = resolve_device(settings["device"])
@@ -88,8 +95,11 @@ def main() -> None:
     optimizer = torch.optim.AdamW(model.parameters(), lr=settings["learning_rate"], weight_decay=settings["weight_decay"])
     output_dir = Path(settings["output_dir"])
     output_dir.mkdir(parents=True, exist_ok=True)
-    checkpoint_path = output_dir / "vxlm-tiny.pt"
+    checkpoint_path = output_dir / f"{run_name}.pt"
+    best_path = output_dir / f"{run_name}-best.pt"
     start_step = 0
+    best_val = float("inf")
+    best_step = 0
     if args.resume:
         if not checkpoint_path.is_file():
             raise FileNotFoundError(f"Cannot resume: checkpoint not found at {checkpoint_path}")
@@ -109,9 +119,21 @@ def main() -> None:
             torch.cuda.set_rng_state_all(checkpoint["cuda_rng_states"])
         if start_step >= settings["max_steps"]:
             raise ValueError(f"Checkpoint is already at step {start_step}; max_steps is {settings['max_steps']}")
+        if best_path.is_file():
+            best_checkpoint = torch.load(best_path, map_location="cpu", weights_only=True)
+            best_metrics = best_checkpoint.get("metrics", {})
+            if "val" in best_metrics:
+                best_val = best_metrics["val"]
+                best_step = int(best_checkpoint["step"])
     print(f"Training VXLM on {device}; parameters: {sum(p.numel() for p in model.parameters()):,}; starting step: {start_step}")
     for step in range(start_step + 1, settings["max_steps"] + 1):
         model.train()
+        if lr_schedule == "cosine":
+            lr = get_lr(step, settings["max_steps"], settings["learning_rate"], warmup_steps, min_lr_ratio)
+        else:
+            lr = settings["learning_rate"]
+        for group in optimizer.param_groups:
+            group["lr"] = lr
         x, y = get_batch(train_tokens, settings["batch_size"], settings["block_size"], device)
         _, loss = model(x, y)
         if loss is None or not torch.isfinite(loss):
@@ -122,8 +144,13 @@ def main() -> None:
         optimizer.step()
         if step == start_step + 1 or step % settings["eval_interval"] == 0 or step == settings["max_steps"]:
             metrics = evaluate(model, train_tokens, val_tokens, settings, device)
-            print(f"step {step}: train_loss={metrics['train']:.4f}, val_loss={metrics['val']:.4f}")
+            print(f"step {step}: lr={lr:.2e}, train_loss={metrics['train']:.4f}, val_loss={metrics['val']:.4f}")
             save_checkpoint(checkpoint_path, model, optimizer, step, model_config, metrics, seed)
+            if metrics["val"] < best_val:
+                best_val, best_step = metrics["val"], step
+                save_checkpoint(best_path, model, optimizer, step, model_config, metrics, seed)
+
+    print(f"Best validation loss: {best_val:.4f} at step {best_step} (checkpoint: {best_path})")
 
 if __name__ == "__main__":
     main()

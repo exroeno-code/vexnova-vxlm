@@ -1,0 +1,21 @@
+{
+  "seed": 42,
+  "device": "auto",
+  "run_name": "vxlm-small",
+  "data_path": "data/train.txt",
+  "output_dir": "checkpoints",
+  "batch_size": 32,
+  "block_size": 256,
+  "max_steps": 10000,
+  "eval_interval": 250,
+  "eval_batches": 20,
+  "learning_rate": 0.001,
+  "lr_schedule": "cosine",
+  "warmup_steps": 200,
+  "min_lr_ratio": 0.1,
+  "weight_decay": 0.1,
+  "n_embd": 256,
+  "n_head": 8,
+  "n_layer": 6,
+  "dropout": 0.2
+}
