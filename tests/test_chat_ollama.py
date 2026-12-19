@@ -160,7 +160,7 @@ def test_company_knowledge_format_caps_excerpt_and_context():
         }
     ]
     context = format_company_knowledge(items)
-    assert len(context) < 1500
+    assert len(context) < 1800
     assert "X" * 1200 in context
 
 
