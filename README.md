@@ -133,7 +133,8 @@ Large datasets, model weights, checkpoints, credentials, and other generated art
 | Evaluation suite | Validation loss only; no benchmarks |
 | GGUF export | Implemented (f32, f16, q8_0); checked against a numpy reference; the q8_0 file of the 1000-step checkpoint loads and generates in the llama.cpp web server (f32 and f16 not yet tried there) |
 | Trained VXLM weights | A 1000-step research checkpoint exists locally; not published and not a usable model |
-| Inference API | Not implemented (`scripts/generate.py` samples text from a checkpoint) |
+| Native VXLM inference/chat API | Not implemented; `scripts/generate.py` samples text from a checkpoint only |
+| Local assistant runtime | Experimental Ollama client for upstream Qwen3 1.7B; not a VXLM-trained model |
 
 This table is intentionally conservative and should be updated only when work is actually completed and verified.
 
