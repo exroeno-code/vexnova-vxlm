@@ -14,21 +14,21 @@ This repository includes a local chat runtime that answers ordinary questions us
 2. Open PowerShell in the root of this repository.
 3. Download the model:
 
-   \`\`\`powershell
+   ```powershell
    ollama pull qwen3:1.7b
-   \`\`\`
+   ```
 
 4. Create the VEXNOVA local model alias with the repository's sampling defaults:
 
-   \`\`\`powershell
+   ```powershell
    ollama create vexnova-assistant -f Modelfile.vexnova
-   \`\`\`
+   ```
 
 5. Install Python 3.10 or newer if it is not already installed, then start the chat:
 
-   \`\`\`powershell
+   ```powershell
    python -m scripts.chat_ollama
-   \`\`\`
+   ```
 
 The default client talks only to Ollama on http://127.0.0.1:11434; it refuses remote endpoints to avoid accidentally sending private prompts to another machine. If Ollama is not running, open the Ollama app or run ollama serve in another terminal.
 
@@ -36,17 +36,17 @@ The default client talks only to Ollama on http://127.0.0.1:11434; it refuses re
 
 You can send one prompt without opening an interactive session:
 
-\`\`\`powershell
+```powershell
 python -m scripts.chat_ollama --prompt "Explain what a Python function is with a simple example."
-\`\`\`
+```
 
 Useful commands inside the chat: /help, /clear, and /exit.
 
 ## Runtime options
 
-\`\`\`powershell
+```powershell
 python -m scripts.chat_ollama --model qwen3:1.7b --num-ctx 4096 --max-new-tokens 512
-\`\`\`
+```
 
 - --model: Ollama model name. Defaults to the local vexnova-assistant alias.
 - --host: local Ollama API address. Only loopback HTTP addresses are allowed by default.
@@ -60,10 +60,10 @@ If your laptop runs out of memory or is too slow, close other applications first
 
 The new client uses only Python's standard library at runtime. Its unit tests require the repository's existing pytest dependency:
 
-\`\`\`powershell
+```powershell
 python -m pytest tests/test_chat_ollama.py
 python -m pytest
-\`\`\`
+```
 
 ## Limitations and next steps
 
