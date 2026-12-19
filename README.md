@@ -228,6 +228,8 @@ On a CPU-only machine, expect training time to scale with the hardware. For anyt
 
 ### Longer run: `configs/small.json`
 
+[Open the VXLM Small Colab notebook](notebooks/VXLM_Small_Colab.ipynb) for a guided GPU training and GGUF export workflow.
+
 Run the larger preset with:
 
 ```bash
@@ -238,10 +240,10 @@ It trains about 4.8 million parameters. The latest checkpoint is saved to `check
 
 ```bash
 python -m scripts.export_gguf --checkpoint checkpoints/vxlm-small-best.pt \
-    --output checkpoints/vxlm-small-q8_0.gguf --dtype q8_0
+    --output checkpoints/vxlm-small-q8_0.gguf --dtype q8_0 --name "VXLM Small"
 ```
 
-Optional configuration keys are `run_name` (default `vxlm-tiny`), `lr_schedule` (`constant` by default, or `cosine`), `warmup_steps` (default 0), and `min_lr_ratio` (default 0.1).
+Optional configuration keys are `run_name` (default `vxlm-tiny`), `lr_schedule` (`constant` by default, or `cosine`), `warmup_steps` (default 0), and `min_lr_ratio` (default 0.1). The Small preset uses a 256-byte context, so GGUF runtimes need `-c 256` or a smaller context.
 
 Results for this preset have not been recorded yet.
 
@@ -268,7 +270,7 @@ What has been verified, and what has not:
 
 ## Train on Google Colab
 
-Open the [VXLM Tiny Colab notebook](notebooks/VXLM_Tiny_Colab.ipynb) in GitHub, then choose **Open in Colab** (or download the notebook and upload it to Colab). Select a GPU runtime if one is available and run the cells from top to bottom.
+Open the [VXLM Tiny Colab notebook](notebooks/VXLM_Tiny_Colab.ipynb) for the starter experiment, or the [VXLM Small Colab notebook](notebooks/VXLM_Small_Colab.ipynb) for the 10,000-step GPU run. Open either notebook in Colab (or download it and upload it), select a GPU runtime if one is available, and run its cells from top to bottom.
 
 The notebook uses the small public-domain Shakespeare corpus for a first pipeline test and runs 500 training steps with the tiny configuration. The resulting checkpoint is saved in the Colab runtime at `checkpoints/vxlm-tiny.pt`; download it from Colab's Files panel to keep it after the runtime disconnects.
 
