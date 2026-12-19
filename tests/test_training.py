@@ -5,7 +5,9 @@ import sys
 import pytest
 import torch
 
-from scripts.train import _validate_settings
+from scripts.train import _restore_optimizer_state, _validate_settings, configure_optimizer
+from vxlm.config import ModelConfig
+from vxlm.model import VXLM
 
 
 def _config(tmp_path, max_steps):
@@ -130,3 +132,63 @@ def test_cosine_resume_schedule_settings_are_recorded(tmp_path):
     )
     assert result.returncode != 0
     assert "Learning-rate schedule settings differ" in result.stderr
+
+
+def test_optimizer_decays_only_linear_weights_and_uses_gpt_betas():
+    model = VXLM(ModelConfig(block_size=8, n_embd=16, n_head=2, n_layer=1))
+    optimizer = configure_optimizer(model, learning_rate=0.001, weight_decay=0.1)
+
+    embedding_ids = {
+        id(module.weight)
+        for module in model.modules()
+        if isinstance(module, torch.nn.Embedding)
+    }
+    expected_decay_ids = {
+        id(module.weight)
+        for module in model.modules()
+        if isinstance(module, torch.nn.Linear) and id(module.weight) not in embedding_ids
+    }
+    decay_group = next(group for group in optimizer.param_groups if group["weight_decay"] == 0.1)
+    no_decay_group = next(group for group in optimizer.param_groups if group["weight_decay"] == 0.0)
+    actual_decay_ids = {id(parameter) for parameter in decay_group["params"]}
+    actual_no_decay_ids = {id(parameter) for parameter in no_decay_group["params"]}
+    all_parameter_ids = {id(parameter) for parameter in model.parameters()}
+
+    assert actual_decay_ids == expected_decay_ids
+    assert actual_decay_ids.isdisjoint(actual_no_decay_ids)
+    assert actual_decay_ids | actual_no_decay_ids == all_parameter_ids
+    assert optimizer.defaults["betas"] == (0.9, 0.95)
+
+
+def test_legacy_single_group_optimizer_state_migrates_on_resume():
+    model = VXLM(ModelConfig(block_size=8, n_embd=16, n_head=2, n_layer=1, dropout=0.0))
+    legacy = torch.optim.AdamW(model.parameters(), lr=0.001, weight_decay=0.1)
+    tokens = torch.randint(0, 256, (2, 8))
+    _, loss = model(tokens, tokens)
+    loss.backward()
+    legacy.step()
+
+    optimizer = configure_optimizer(model, learning_rate=0.001, weight_decay=0.1)
+    _restore_optimizer_state(optimizer, legacy.state_dict(), model)
+
+    assert len(optimizer.state) == len(list(model.parameters()))
+    assert optimizer.defaults["betas"] == (0.9, 0.95)
+
+
+def test_resume_rejects_best_checkpoint_with_different_model_config(tmp_path):
+    config_path, checkpoint_path = _config(tmp_path, max_steps=2)
+    _run(config_path)
+    best_path = checkpoint_path.with_name("vxlm-tiny-best.pt")
+    best_checkpoint = torch.load(best_path, map_location="cpu", weights_only=True)
+    best_checkpoint["model_config"]["n_embd"] = 32
+    torch.save(best_checkpoint, best_path)
+
+    config_path, _ = _config(tmp_path, max_steps=3)
+    result = subprocess.run(
+        [sys.executable, "-m", "scripts.train", "--config", str(config_path), "--resume"],
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode != 0
+    assert "Best checkpoint model configuration does not match" in result.stderr
