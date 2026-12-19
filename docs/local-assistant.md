@@ -42,6 +42,33 @@ python -m scripts.chat_ollama --prompt "Explain what a Python function is with a
 
 Useful commands inside the chat: /help, /clear, and /exit.
 
+## Connect VEXNOVA Company Intelligence
+
+The local assistant can search the protected VEXNOVA Intelligence knowledge API using a dedicated read-only service token. The connection is retrieval-augmented generation (RAG), not fine-tuning.
+
+Read the [VEXNOVA Company Knowledge Connection guide](https://github.com/exroeno-code/vexnova-ai/blob/main/docs/COMPANY_KNOWLEDGE_CONNECTION.md) for the full setup. In outline:
+
+1. The Intelligence backend must be deployed with the company import endpoint.
+2. An operator creates two separate scoped tokens locally: one with only knowledge:import for the sync job, and another with only knowledge:read for this chat client.
+3. Approved sources are uploaded with pinned Git commit revisions, source paths and line ranges.
+4. Set the read-only token in the local PowerShell session:
+
+   ```powershell
+   $env:VEXNOVA_INTELLIGENCE_URL = "https://vexnova-api-production.up.railway.app"
+   $env:VEXNOVA_API_TOKEN = "the read-only token, set locally; never commit it"
+   python -m scripts.chat_ollama
+   ```
+
+When VEXNOVA_API_TOKEN is configured, the client searches POST /knowledge/search before each turn and includes approved public/company passages with [S1], [S2] citations. The API token is sent only to the HTTPS Intelligence endpoint; redirects are rejected. Restricted-scope results are filtered in both the backend and client. The chat credential cannot import or modify knowledge.
+
+Without VEXNOVA_API_TOKEN, general Qwen3 chat remains available, but the system prompt instructs the model not to invent company-specific facts. When knowledge search is configured but fails, the client displays an error and does not send that turn to the model.
+
+Clear the session token when finished:
+
+```powershell
+Remove-Item Env:VEXNOVA_API_TOKEN
+```
+
 ## Runtime options
 
 ```powershell
@@ -68,10 +95,10 @@ python -m pytest
 ## Limitations and next steps
 
 - This is a local Ollama chat client, not an inference engine implemented by VXLM.
-- No VEXNOVA-specific fine-tuning has been run. The client can be used after the model is downloaded, but it has no private VEXNOVA company knowledge unless supplied in the conversation.
+- No VEXNOVA-specific fine-tuning has been run. Company answers are retrieved from indexed, approved documents when the read-only knowledge connection is configured; they are not stored in the model weights.
 - It does not browse the web, access local files, execute tools, or control the computer.
 - The 4,096-token default context is deliberately conservative; do not treat it as the model's maximum context.
-- For company-specific answers, build a separate permission-aware retrieval layer that cites approved source documents. Do not fine-tune on confidential data by default.
+- The company retrieval backend currently uses local SQLite and is intended for a single API host. Do not scale it across multiple hosts until the documented PostgreSQL/pgvector migration is complete. Do not fine-tune on confidential data by default.
 - A VEXNOVA-trained base model remains a longer-term effort requiring licensed large-scale text data, more compute and held-out evaluation.
 
 The underlying model is published under Apache 2.0. Follow the model, dataset and Ollama distribution terms when adapting or redistributing it.
