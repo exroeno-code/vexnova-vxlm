@@ -12,7 +12,7 @@ from vxlm.tokenizer import ByteTokenizer
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--checkpoint", default="checkpoints/vxlm-tiny.pt")
-    parser.add_argument("--prompt", default="\\n")
+    parser.add_argument("--prompt", default="\n")
     parser.add_argument("--max-new-tokens", type=int, default=200)
     parser.add_argument("--temperature", type=float, default=0.8)
     parser.add_argument("--top-k", type=int, default=None, help="sample only from the top-k next-byte candidates")
