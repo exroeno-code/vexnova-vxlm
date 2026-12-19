@@ -315,6 +315,6 @@ ollama create vexnova-assistant -f Modelfile.vexnova
 python -m scripts.chat_ollama
 ```
 
-The client includes a VEXNOVA assistant system prompt, bounded conversation history, local-only Ollama endpoint validation, and configurable context/response limits. It uses the loopback API at http://127.0.0.1:11434 and does not send prompts to a remote endpoint by default.
+The client includes a VEXNOVA assistant system prompt, bounded conversation history, local-only Ollama endpoint validation, and configurable context/response limits. It uses the loopback API at http://127.0.0.1:11434 and does not send prompts to a remote endpoint by default. An optional read-only connection to VEXNOVA Intelligence retrieves source-cited company knowledge over HTTPS; it never grants the chat client knowledge write or import access.
 
-See [the complete local assistant guide](docs/local-assistant.md) for setup, tests and limitations. This path is not a VEXNOVA fine-tuned release; company-specific retrieval, evaluation and fine-tuning remain future work.
+See [the complete local assistant guide](docs/local-assistant.md) and [Company Knowledge Connection](https://github.com/exroeno-code/vexnova-ai/blob/main/docs/COMPANY_KNOWLEDGE_CONNECTION.md) for setup, tests and limitations. This path is not a VEXNOVA fine-tuned release; it retrieves approved company documents at runtime.
