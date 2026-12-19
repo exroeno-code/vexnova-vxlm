@@ -300,11 +300,11 @@ The repository includes a separate local chat path using the upstream Qwen3 1.7B
 
 **Windows quick start:** install Ollama, then run these commands from the repository root:
 
-\`\`\`powershell
+```powershell
 ollama pull qwen3:1.7b
 ollama create vexnova-assistant -f Modelfile.vexnova
 python -m scripts.chat_ollama
-\`\`\`
+```
 
 The client includes a VEXNOVA assistant system prompt, bounded conversation history, local-only Ollama endpoint validation, and configurable context/response limits. It uses the loopback API at http://127.0.0.1:11434 and does not send prompts to a remote endpoint by default.
 
