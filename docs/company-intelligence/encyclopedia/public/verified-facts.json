@@ -168,6 +168,30 @@
       "access": "public",
       "confidence": 1.0,
       "source": {"repository": "exroeno-code/AI-skills-vexnovalabs", "path": "README.md", "ref": "main", "evidence": "Repository description and About section"}
+    },
+    {
+      "id": "project.vxlm.gguf-tiny-q8_0-profile",
+      "entity_id": "project.vxlm",
+      "predicate": "owner_supplied_gguf_runtime_profile",
+      "value": {
+        "model": "vxlm-tiny-q8_0.gguf",
+        "file_path": "vxlm-tiny-q8_0.gguf",
+        "context_size_tokens": 128,
+        "training_context_tokens": 128,
+        "model_size": "941 KB",
+        "parameters": "842.50K",
+        "embedding_size": 128,
+        "vocabulary_size_tokens": 256,
+        "vocabulary_type": 2,
+        "parallel_slots": 4,
+        "build_info": "b1785561611-c588c4f47"
+      },
+      "status": "experimental",
+      "access": "public",
+      "confidence": 0.95,
+      "provenance_type": "owner_supplied_metadata",
+      "source": {"repository": "exroeno-code/vexnova-vxlm", "path": "model-card/vxlm-tiny-q8_0.md", "ref": "main", "evidence": "Owner-supplied Q8_0 artifact and llama.cpp runtime profile"},
+      "notes": "Parallel slots and build info are runtime/build details, not model-weight metadata. File size and runtime details were not independently re-read from the GGUF binary during this documentation update."
     }
   ]
 }

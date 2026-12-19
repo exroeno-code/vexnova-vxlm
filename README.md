@@ -253,19 +253,36 @@ Results for this preset have not been recorded yet.
 
 ```bash
 python -m scripts.export_gguf --checkpoint checkpoints/vxlm-tiny.pt \
-    --output checkpoints/vxlm-tiny-f16.gguf --dtype f16
+    --output checkpoints/vxlm-tiny-q8_0.gguf --dtype q8_0 --name "VXLM Tiny"
 ```
+
+The documented current Q8_0 artifact profile is in the [VXLM Tiny GGUF model card](model-card/vxlm-tiny-q8_0.md). It records the owner-supplied runtime specification and separates GGUF model fields from llama.cpp runtime/build information.
 
 `--dtype` is `f32` (about 3.3 MiB), `f16` (about 1.7 MiB) or `q8_0` (about 0.9 MiB).
 
 VXLM is a GPT-2 style network, so the file uses llama.cpp's `gpt2` architecture. The vocabulary is the 256 bytes written in GPT-2's byte-to-unicode alphabet, so token ID `i` is byte `i`, with a single placeholder merge that never changes tokenization.
 
-What has been verified, and what has not:
+### Current Q8_0 artifact profile
 
-- **Verified:** the exported tensors, shapes and metadata are read back with the `gguf` package and run through an independent numpy implementation of the architecture (`vxlm/gguf_check.py`). On held-out Shakespeare text it matches PyTorch: identical loss to four decimals for f32 and f16, within 0.0003 for q8_0, and the same greedy continuation. The tests include negative controls showing the comparison fails for wrong or mis-mapped weights.
-- **Verified in llama.cpp (19 December 2026):** the q8_0 file (842.50K parameters, 128-token context) of the 1000-step checkpoint loads and generates text in the llama.cpp web server. Its output is incoherent, as expected.
+| Model | `vxlm-tiny-q8_0.gguf` |
+|---|---:|
+| File path | `vxlm-tiny-q8_0.gguf` |
+| Context size | 128 tokens |
+| Training context | 128 tokens |
+| Model size | 941 KB |
+| Parameters | 842.50K |
+| Embedding size | 128 |
+| Vocabulary size | 256 tokens |
+| Vocabulary type | 2 |
+
+**Runtime information supplied for this artifact:** 4 parallel slots; build info `b1785561611-c588c4f47`. These are runtime/build details, not GGUF model-weight fields. The size and runtime fields are owner-supplied values; this repository documentation update did not independently re-read the GGUF binary or reproduce the runtime information screen. See the [full model card](model-card/vxlm-tiny-q8_0.md).
+
+### Verification status
+
+- **Verified:** the exporter output's tensors, shapes and metadata are read back with the `gguf` package and run through an independent NumPy implementation of the architecture (`vxlm/gguf_check.py`). On held-out Shakespeare text it matches PyTorch: identical loss to four decimals for f32 and f16, within 0.0003 for q8_0, and the same greedy continuation. The tests include negative controls showing the comparison fails for wrong or mis-mapped weights.
+- **Verified in llama.cpp (19 December 2026):** a Q8_0 file from the 1,000-step checkpoint loaded and generated text in the llama.cpp web server. Its output is incoherent, as expected.
 - **Not yet verified:** f32/f16 files and other GGUF runtimes.
-- The context length is 128 bytes, so run runtimes with `-c 128` or smaller.
+- The model context is 128 bytes; run runtimes with `-c 128` or smaller.
 
 
 ## Train on Google Colab

@@ -7,6 +7,7 @@ This directory documents the source-grounded company knowledge architecture and 
 - [Knowledge architecture](architecture.md) — system boundaries, fact schema, ingestion, retrieval, access control, VXLM relationship, and evaluation gates.
 - [Source inventory](source-inventory.md) — inspected repositories, source roles, visibility, evidence coverage, and gaps.
 - [Public company encyclopedia](encyclopedia/public/company-profile.md) — readable, evidence-qualified company profile.
+- [VXLM Tiny Q8_0 model card](../../model-card/vxlm-tiny-q8_0.md) — current artifact profile and runtime metadata.
 - [Structured verified facts](encyclopedia/public/verified-facts.json) — machine-readable public facts with source paths and status metadata.
 
 ## Scope and access
