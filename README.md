@@ -189,6 +189,14 @@ The repository now contains an initial research implementation:
    python -m scripts.train --config configs/tiny.json
    ```
 
+   Training checkpoints are written atomically to `checkpoints/vxlm-tiny.pt` and include optimizer state. To continue an interrupted run, keep the same model configuration, increase `max_steps` in the JSON config, then run:
+
+   ```bash
+   python -m scripts.train --config configs/tiny.json --resume
+   ```
+
+   `max_steps` is the target total step, not the number of additional steps. Resume is rejected when the checkpoint architecture differs or the target step has already been reached.
+
 4. Run the tests:
 
    ```bash

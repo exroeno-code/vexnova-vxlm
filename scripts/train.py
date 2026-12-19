@@ -1,18 +1,42 @@
-"""Train the first small VXLM model on a UTF-8 text file."""
-
+"""Train VXLM on a UTF-8 corpus, with safe checkpoint resumption."""
 import argparse
 import json
-import random
 from pathlib import Path
-
 import torch
-
 from vxlm.config import ModelConfig
 from vxlm.data import get_batch, load_tokens
 from vxlm.model import VXLM
 
+def _validate_settings(settings: dict) -> None:
+    required = ("seed","device","data_path","output_dir","batch_size","block_size","max_steps","eval_interval","eval_batches","learning_rate","weight_decay","n_embd","n_head","n_layer","dropout")
+    missing = [key for key in required if key not in settings]
+    if missing:
+        raise ValueError(f"Missing training configuration keys: {', '.join(missing)}")
+    for key in ("batch_size","block_size","max_steps","eval_interval","eval_batches"):
+        value = settings[key]
+        if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
+            raise ValueError(f"{key} must be a positive integer")
+    if not isinstance(settings["learning_rate"], (int,float)) or settings["learning_rate"] <= 0:
+        raise ValueError("learning_rate must be greater than zero")
+    if not isinstance(settings["weight_decay"], (int,float)) or settings["weight_decay"] < 0:
+        raise ValueError("weight_decay cannot be negative")
+    if not isinstance(settings["seed"], int) or isinstance(settings["seed"], bool):
+        raise ValueError("seed must be an integer")
+    if not isinstance(settings["device"], str) or not settings["device"]:
+        raise ValueError("device must be a non-empty device name")
+    ModelConfig(block_size=settings["block_size"], n_embd=settings["n_embd"], n_head=settings["n_head"], n_layer=settings["n_layer"], dropout=settings["dropout"])
+
+def resolve_device(name: str) -> torch.device:
+    if name == "auto":
+        return torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    device = torch.device(name)
+    if device.type == "cuda" and not torch.cuda.is_available():
+        raise RuntimeError("CUDA was requested but is not available")
+    return device
 
 def evaluate(model, train_tokens, val_tokens, config, device):
+    """Return mean train/validation loss over sampled batches."""
+    was_training = model.training
     model.eval()
     results = {}
     with torch.no_grad():
@@ -21,72 +45,85 @@ def evaluate(model, train_tokens, val_tokens, config, device):
             for _ in range(config["eval_batches"]):
                 x, y = get_batch(tokens, config["batch_size"], config["block_size"], device)
                 _, loss = model(x, y)
+                if loss is None or not torch.isfinite(loss):
+                    raise RuntimeError(f"Non-finite {name} loss during evaluation")
                 losses.append(loss.item())
             results[name] = sum(losses) / len(losses)
-    model.train()
+    model.train(was_training)
     return results
 
+def save_checkpoint(path: Path, model, optimizer, step: int, model_config, metrics, seed: int):
+    """Write atomically so interruption cannot leave a partial checkpoint."""
+    payload = {"format_version":2,"step":step,"model_state_dict":model.state_dict(),"model_config":model_config.__dict__,"optimizer_state_dict":optimizer.state_dict(),"metrics":metrics,"seed":seed,"torch_rng_state":torch.get_rng_state()}
+    if torch.cuda.is_available():
+        payload["cuda_rng_states"] = torch.cuda.get_rng_state_all()
+    temporary = path.with_name(path.name + ".tmp")
+    try:
+        torch.save(payload, temporary)
+        temporary.replace(path)
+    finally:
+        if temporary.exists():
+            temporary.unlink()
 
-def main():
+def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", default="configs/tiny.json")
+    parser.add_argument("--resume", action="store_true", help="resume from <output_dir>/vxlm-tiny.pt")
     args = parser.parse_args()
-
     settings = json.loads(Path(args.config).read_text(encoding="utf-8"))
+    _validate_settings(settings)
     seed = settings["seed"]
-    random.seed(seed)
     torch.manual_seed(seed)
-
-    device_name = settings["device"]
-    device = torch.device(
-        "cuda" if device_name == "auto" and torch.cuda.is_available()
-        else "cpu" if device_name == "auto" else device_name
-    )
+    device = resolve_device(settings["device"])
+    if device.type == "cuda":
+        torch.cuda.manual_seed_all(seed)
     tokens = load_tokens(settings["data_path"])
     split = int(0.9 * len(tokens))
-    if split <= settings["block_size"] or len(tokens) - split <= settings["block_size"]:
-        raise ValueError("Training file is too short for the configured block_size")
-
+    minimum = settings["block_size"] + 1
+    if split < minimum or len(tokens) - split < minimum:
+        raise ValueError(f"Training file is too short: both splits need at least {minimum} bytes")
     train_tokens, val_tokens = tokens[:split], tokens[split:]
-    model_config = ModelConfig(
-        block_size=settings["block_size"],
-        n_embd=settings["n_embd"],
-        n_head=settings["n_head"],
-        n_layer=settings["n_layer"],
-        dropout=settings["dropout"],
-    )
+    model_config = ModelConfig(block_size=settings["block_size"], n_embd=settings["n_embd"], n_head=settings["n_head"], n_layer=settings["n_layer"], dropout=settings["dropout"])
     model = VXLM(model_config).to(device)
-    optimizer = torch.optim.AdamW(
-        model.parameters(),
-        lr=settings["learning_rate"],
-        weight_decay=settings["weight_decay"],
-    )
+    optimizer = torch.optim.AdamW(model.parameters(), lr=settings["learning_rate"], weight_decay=settings["weight_decay"])
     output_dir = Path(settings["output_dir"])
     output_dir.mkdir(parents=True, exist_ok=True)
-
-    print(f"Training VXLM on {device}; parameters: {sum(p.numel() for p in model.parameters()):,}")
-    for step in range(1, settings["max_steps"] + 1):
+    checkpoint_path = output_dir / "vxlm-tiny.pt"
+    start_step = 0
+    if args.resume:
+        if not checkpoint_path.is_file():
+            raise FileNotFoundError(f"Cannot resume: checkpoint not found at {checkpoint_path}")
+        checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
+        if checkpoint.get("model_config") != model_config.__dict__:
+            raise ValueError("Checkpoint model configuration does not match the current config")
+        model.load_state_dict(checkpoint["model_state_dict"])
+        if "optimizer_state_dict" not in checkpoint:
+            raise ValueError("Checkpoint does not contain optimizer state and cannot be resumed")
+        optimizer.load_state_dict(checkpoint["optimizer_state_dict"])
+        start_step = int(checkpoint["step"])
+        if start_step < 0:
+            raise ValueError("Checkpoint contains an invalid training step")
+        if "torch_rng_state" in checkpoint:
+            torch.set_rng_state(checkpoint["torch_rng_state"].cpu())
+        if device.type == "cuda" and "cuda_rng_states" in checkpoint:
+            torch.cuda.set_rng_state_all(checkpoint["cuda_rng_states"])
+        if start_step >= settings["max_steps"]:
+            raise ValueError(f"Checkpoint is already at step {start_step}; max_steps is {settings['max_steps']}")
+    print(f"Training VXLM on {device}; parameters: {sum(p.numel() for p in model.parameters()):,}; starting step: {start_step}")
+    for step in range(start_step + 1, settings["max_steps"] + 1):
+        model.train()
         x, y = get_batch(train_tokens, settings["batch_size"], settings["block_size"], device)
         _, loss = model(x, y)
+        if loss is None or not torch.isfinite(loss):
+            raise RuntimeError(f"Non-finite training loss at step {step}")
         optimizer.zero_grad(set_to_none=True)
         loss.backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
         optimizer.step()
-
-        if step == 1 or step % settings["eval_interval"] == 0 or step == settings["max_steps"]:
+        if step == start_step + 1 or step % settings["eval_interval"] == 0 or step == settings["max_steps"]:
             metrics = evaluate(model, train_tokens, val_tokens, settings, device)
             print(f"step {step}: train_loss={metrics['train']:.4f}, val_loss={metrics['val']:.4f}")
-            torch.save(
-                {
-                    "step": step,
-                    "model_state_dict": model.state_dict(),
-                    "model_config": model_config.__dict__,
-                    "metrics": metrics,
-                    "seed": seed,
-                },
-                output_dir / "vxlm-tiny.pt",
-            )
-
+            save_checkpoint(checkpoint_path, model, optimizer, step, model_config, metrics, seed)
 
 if __name__ == "__main__":
     main()
