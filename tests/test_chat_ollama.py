@@ -1,21 +1,36 @@
-import pytest
-from urllib.error import HTTPError
+import json
 from unittest.mock import patch
+from urllib.error import HTTPError
 
-from scripts.chat_ollama import (\n    build_company_user_message,\n    build_knowledge_search_request,\n    build_messages,\n    build_payload,\n    format_company_knowledge,\n    model_is_available,\n    validate_intelligence_url,\n    validate_local_host,\n)
+import pytest
+
+from scripts.chat_ollama import (
+    build_company_user_message,
+    build_knowledge_search_request,
+    build_messages,
+    build_payload,
+    format_company_knowledge,
+    model_is_available,
+    search_company_knowledge,
+    validate_intelligence_url,
+    validate_local_host,
+)
 
 
 def test_validate_local_host_accepts_default_ollama_address():
     assert validate_local_host("http://127.0.0.1:11434") == "http://127.0.0.1:11434"
 
 
-@pytest.mark.parametrize("host", [
-    "https://127.0.0.1:11434",
-    "http://example.com:11434",
-    "http://127.0.0.1:11434/path",
-    "http://user:password@127.0.0.1:11434",
-    "http://127.0.0.1:11434/?token=secret",
-])
+@pytest.mark.parametrize(
+    "host",
+    [
+        "https://127.0.0.1:11434",
+        "http://example.com:11434",
+        "http://127.0.0.1:11434/path",
+        "http://user:password@127.0.0.1:11434",
+        "http://127.0.0.1:11434/?token=secret",
+    ],
+)
 def test_validate_local_host_rejects_non_loopback_or_ambiguous_urls(host):
     with pytest.raises(ValueError):
         validate_local_host(host)
@@ -24,10 +39,12 @@ def test_validate_local_host_rejects_non_loopback_or_ambiguous_urls(host):
 def test_build_messages_preserves_system_and_bounds_history():
     history = []
     for number in range(10):
-        history.extend([
-            {"role": "user", "content": f"question {number}"},
-            {"role": "assistant", "content": f"answer {number}"},
-        ])
+        history.extend(
+            [
+                {"role": "user", "content": f"question {number}"},
+                {"role": "assistant", "content": f"answer {number}"},
+            ]
+        )
     result = build_messages("system rules", history, max_turns=2)
     assert result[0] == {"role": "system", "content": "system rules"}
     assert result[1:] == history[-4:]
@@ -35,8 +52,13 @@ def test_build_messages_preserves_system_and_bounds_history():
 
 def test_build_payload_uses_non_streaming_chat_and_limited_context():
     payload = build_payload(
-        "vexnova-assistant", [{"role": "user", "content": "Hello"}],
-        num_ctx=4096, max_new_tokens=128, temperature=0.7, top_p=0.8, top_k=20,
+        "vexnova-assistant",
+        [{"role": "user", "content": "Hello"}],
+        num_ctx=4096,
+        max_new_tokens=128,
+        temperature=0.7,
+        top_p=0.8,
+        top_k=20,
     )
     assert payload["model"] == "vexnova-assistant"
     assert payload["stream"] is False
@@ -50,6 +72,7 @@ def test_model_is_available_handles_default_latest_tag():
         "vexnova-assistant", {"models": [{"name": "vexnova-assistant:latest"}]}
     )
     assert not model_is_available("qwen3:1.7b", {"models": []})
+
 
 def test_build_messages_requires_at_least_one_history_turn():
     with pytest.raises(ValueError, match="at least 1"):
@@ -86,7 +109,6 @@ def test_build_knowledge_search_request_uses_read_only_bearer_and_post():
     assert request.method == "POST"
     assert request.full_url.endswith("/knowledge/search")
     assert request.get_header("Authorization") == "Bearer vxlm-chat.example-secret-token"
-    import json
     assert json.loads(request.data) == {
         "question": "What is VEXNOVA Intelligence?",
         "top_k": 5,
@@ -94,24 +116,26 @@ def test_build_knowledge_search_request_uses_read_only_bearer_and_post():
 
 
 def test_format_company_knowledge_cites_only_public_and_company_passages():
-    context = format_company_knowledge([
-        {
-            "access_scope": "company",
-            "source": "exroeno-code/vexnova-ai/README.md",
-            "line_start": 10,
-            "line_end": 12,
-            "revision": "a" * 40,
-            "text": "VEXNOVA Intelligence is an early FastAPI RAG backend.",
-        },
-        {
-            "access_scope": "restricted",
-            "source": "private/security.md",
-            "line_start": 1,
-            "line_end": 2,
-            "revision": "b" * 40,
-            "text": "Restricted content must not be shown.",
-        },
-    ])
+    context = format_company_knowledge(
+        [
+            {
+                "access_scope": "company",
+                "source": "exroeno-code/vexnova-ai/README.md",
+                "line_start": 10,
+                "line_end": 12,
+                "revision": "a" * 40,
+                "text": "VEXNOVA Intelligence is an early FastAPI RAG backend.",
+            },
+            {
+                "access_scope": "restricted",
+                "source": "private/security.md",
+                "line_start": 1,
+                "line_end": 2,
+                "revision": "b" * 40,
+                "text": "Restricted content must not be shown.",
+            },
+        ]
+    )
     assert "[S1] exroeno-code/vexnova-ai/README.md:10-12" in context
     assert "VEXNOVA Intelligence is an early FastAPI RAG backend." in context
     assert "Restricted content must not be shown." not in context
@@ -125,17 +149,19 @@ def test_company_user_message_requires_evidence_when_search_is_empty():
 
 
 def test_company_knowledge_format_caps_excerpt_and_context():
-    items = [{
-        "access_scope": "public",
-        "source": "exroeno-code/vexnova-vxlm/README.md",
-        "line_start": 1,
-        "line_end": 100,
-        "revision": "c" * 40,
-        "text": "X" * 5000,
-    }]
+    items = [
+        {
+            "access_scope": "public",
+            "source": "exroeno-code/vexnova-vxlm/README.md",
+            "line_start": 1,
+            "line_end": 100,
+            "revision": "c" * 40,
+            "text": "X" * 5000,
+        }
+    ]
     context = format_company_knowledge(items)
     assert len(context) < 1500
-    assert len(context.split("X", 1)[-1]) > 0
+    assert "X" * 1200 in context
 
 
 def test_company_search_rejects_redirect_without_exposing_token():
