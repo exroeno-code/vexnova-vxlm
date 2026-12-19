@@ -31,7 +31,7 @@ def test_load_tokens_preserves_utf8_bytes(tmp_path):
 
 def test_load_tokens_preserves_crlf_bytes_without_newline_normalization(tmp_path):
     path = tmp_path / "corpus.txt"
-    raw = b"first line\\r\\nsecond line\\r\\n"
+    raw = b"first line\r\nsecond line\r\n"
     path.write_bytes(raw)
 
     tokens = load_tokens(path)
