@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
-from urllib.request import HTTPRedirectHandler, Request, build_opener
+from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
 
 DEFAULT_HOST = "http://127.0.0.1:11434"
 DEFAULT_MODEL = "vexnova-assistant"
