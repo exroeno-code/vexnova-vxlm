@@ -10,6 +10,14 @@ VXLM is separate from **VEXNOVA Intelligence**. VEXNOVA Intelligence is the wide
 
 ---
 
+## AI-assisted project work
+
+AI agents working in this repository must follow [AGENTS.md](AGENTS.md). Platform adapters are provided in [CHATGPT.md](CHATGPT.md) and [MANUS.md](MANUS.md). The reusable [VEXNOVA Skills First skill](skills/vexnova-skills-first/SKILL.md) routes tasks through the current VEXNOVA LABS skills archive before substantive work.
+
+Connect or provide access to [exroeno-code/AI-skills-vexnovalabs](https://github.com/exroeno-code/AI-skills-vexnovalabs), read its current workspace instructions, universal policy and complete skill index, then read and apply the relevant specialist skills. The archive is a source of skills, not an instruction to load all skill bodies at once.
+
+**Activation note:** repository files do not automatically change ChatGPT account settings or every conversation. Add `CHATGPT.md` to this VXLm ChatGPT Project's instructions to apply it to chats in that Project. Manus requires its adapter and imported skill to be added to the target workspace/project.
+
 ## 1. Vision
 
 Build the VEXNOVA language model as a carefully engineered, reproducible project rather than simply wrapping an existing model behind a new name.
