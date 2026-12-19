@@ -39,9 +39,15 @@ def validate_local_host(host: str) -> str:
     return host.rstrip("/")
 
 
-def build_messages(system_prompt: str, history: list[dict[str, str]], max_turns: int) -> list[dict[str, str]]:
+def build_messages(
+    system_prompt: str,
+    history: list[dict[str, str]],
+    max_turns: int,
+) -> list[dict[str, str]]:
     """Keep one system message and a bounded number of recent turns."""
-    recent = history[-(max_turns * 2):] if max_turns else []
+    if max_turns < 1:
+        raise ValueError("max_turns must be at least 1")
+    recent = history[-(max_turns * 2):]
     return [{"role": "system", "content": system_prompt}, *recent]
 
 
@@ -89,6 +95,8 @@ def _request_json(url: str, payload: dict | None = None, timeout: int = 600) -> 
         ) from exc
     except TimeoutError as exc:
         raise RuntimeError("Ollama did not respond before the request timed out.") from exc
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise RuntimeError("Ollama returned invalid JSON.") from exc
     if not isinstance(result, dict):
         raise RuntimeError("Ollama returned an unexpected response format.")
     return result
@@ -96,6 +104,8 @@ def _request_json(url: str, payload: dict | None = None, timeout: int = 600) -> 
 
 def model_is_available(model: str, tags_response: dict) -> bool:
     models = tags_response.get("models", [])
+    if not isinstance(models, list):
+        return False
     wanted = model if ":" in model else f"{model}:latest"
     return any(
         item.get("name") == wanted or item.get("model") == wanted
@@ -149,8 +159,8 @@ def main() -> int:
             raise ValueError("--model cannot be empty")
         if args.num_ctx < 256 or args.max_new_tokens < 1:
             raise ValueError("--num-ctx must be at least 256 and --max-new-tokens must be positive")
-        if args.max_history_turns < 0:
-            raise ValueError("--max-history-turns cannot be negative")
+        if args.max_history_turns < 1:
+            raise ValueError("--max-history-turns must be at least 1")
         if not 0.0 < args.temperature <= 2.0:
             raise ValueError("--temperature must be greater than 0 and no more than 2")
         if not 0.0 < args.top_p <= 1.0 or args.top_k < 1:
