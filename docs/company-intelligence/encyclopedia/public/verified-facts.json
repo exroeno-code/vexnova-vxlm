@@ -1,0 +1,173 @@
+{
+  "schema_version": "1.0",
+  "edition": "0.1",
+  "reviewed_at": "2026-12-19",
+  "scope": "public",
+  "verification_semantics": "verified_from_repository means explicitly supported by a cited repository source; it is not independent legal or commercial verification.",
+  "source_revision_policy": "Sources are currently recorded at the main branch and path. The ingestion pipeline must pin immutable commit SHAs and blob SHAs before production indexing.",
+  "facts": [
+    {
+      "id": "company.name",
+      "entity_id": "company.vexnova-labs",
+      "predicate": "public_name",
+      "value": "VEXNOVA LABS",
+      "status": "verified_from_repository",
+      "access": "public",
+      "confidence": 1.0,
+      "source": {"repository": "exroeno-code/exroeno-code", "path": "README.md", "ref": "main", "evidence": "Profile heading and VEXNOVA LABS section"}
+    },
+    {
+      "id": "company.founder",
+      "entity_id": "company.vexnova-labs",
+      "predicate": "founder_and_director",
+      "value": "Enosh Yeswa",
+      "status": "verified_from_repository",
+      "access": "public",
+      "confidence": 1.0,
+      "source": {"repository": "exroeno-code/exroeno-code", "path": "README.md", "ref": "main", "evidence": "Founder & Director heading and About section"}
+    },
+    {
+      "id": "company.tagline.primary",
+      "entity_id": "company.vexnova-labs",
+      "predicate": "public_tagline",
+      "value": "Useful ideas. Real-world progress.",
+      "status": "verified_from_repository",
+      "access": "public",
+      "confidence": 0.98,
+      "source": {"repository": "exroeno-code/exroeno-code", "path": "README.md", "ref": "main", "evidence": "VEXNOVA LABS section"},
+      "notes": "The Skills Archive README footer contains alternate wording: Empowering builders through technology. Preserve the source variation."
+    },
+    {
+      "id": "company.website",
+      "entity_id": "company.vexnova-labs",
+      "predicate": "public_website",
+      "value": "https://vexnovalabs.vercel.app",
+      "status": "verified_from_repository",
+      "access": "public",
+      "confidence": 1.0,
+      "source": {"repository": "exroeno-code/exroeno-code", "path": "README.md", "ref": "main", "evidence": "Website link"}
+    },
+    {
+      "id": "company.focus.ai",
+      "entity_id": "company.vexnova-labs",
+      "predicate": "focus_area",
+      "value": "Artificial Intelligence & intelligent systems",
+      "status": "verified_from_repository",
+      "access": "public",
+      "confidence": 1.0,
+      "source": {"repository": "exroeno-code/AI-skills-vexnovalabs", "path": "README.md", "ref": "main", "evidence": "Our focus areas"}
+    },
+    {
+      "id": "company.focus.trading",
+      "entity_id": "company.vexnova-labs",
+      "predicate": "focus_area",
+      "value": "Trading, markets & financial technology",
+      "status": "verified_from_repository",
+      "access": "public",
+      "confidence": 1.0,
+      "source": {"repository": "exroeno-code/AI-skills-vexnovalabs", "path": "README.md", "ref": "main", "evidence": "Our focus areas"}
+    },
+    {
+      "id": "company.focus.software",
+      "entity_id": "company.vexnova-labs",
+      "predicate": "focus_area",
+      "value": "Software & systems engineering",
+      "status": "verified_from_repository",
+      "access": "public",
+      "confidence": 1.0,
+      "source": {"repository": "exroeno-code/AI-skills-vexnovalabs", "path": "README.md", "ref": "main", "evidence": "Our focus areas"}
+    },
+    {
+      "id": "company.current-focus-service",
+      "entity_id": "company.vexnova-labs",
+      "predicate": "current_public_focus",
+      "value": "AI Workflow Audit & Sprint",
+      "status": "verified_from_repository",
+      "access": "public",
+      "confidence": 0.98,
+      "source": {"repository": "exroeno-code/exroeno-code", "path": "README.md", "ref": "main", "evidence": "Current focus section"},
+      "notes": "The profile describes a human-led engagement; pricing and delivery commitments are not documented in the inspected source."
+    },
+    {
+      "id": "company.exploration.areas",
+      "entity_id": "company.vexnova-labs",
+      "predicate": "areas_being_explored",
+      "value": ["Digital-skills learning", "Business software", "Websites and automation", "IT support", "Responsible AI", "Immersive technology"],
+      "status": "verified_from_repository",
+      "access": "public",
+      "confidence": 1.0,
+      "source": {"repository": "exroeno-code/exroeno-code", "path": "README.md", "ref": "main", "evidence": "Other areas being explored"},
+      "notes": "Do not represent these as all currently available services."
+    },
+    {
+      "id": "company.website.stack",
+      "entity_id": "project.vexnova-website",
+      "predicate": "documented_stack",
+      "value": ["TanStack Start", "React 19", "TypeScript", "Tailwind CSS 4", "Radix UI", "Framer Motion", "Vite", "Vitest", "Supabase Auth"],
+      "status": "verified_from_repository",
+      "access": "public",
+      "confidence": 1.0,
+      "source": {"repository": "exroeno-code/Vexnova-main-", "path": "README.md", "ref": "main", "evidence": "Stack section"}
+    },
+    {
+      "id": "project.blendy-demo",
+      "entity_id": "project.blendy",
+      "predicate": "status",
+      "value": "static demonstration only; restaurant and cafe website concept; not an operational customer service",
+      "status": "verified_from_repository",
+      "access": "public",
+      "confidence": 1.0,
+      "source": {"repository": "exroeno-code/Vexnova-main-", "path": "PRODUCT_PREVIEWS.md", "ref": "main", "evidence": "Product demonstrations table and limitations"}
+    },
+    {
+      "id": "project.haven-demo",
+      "entity_id": "project.haven",
+      "predicate": "status",
+      "value": "static demonstration only; smart-home automation dashboard concept; does not connect to physical devices",
+      "status": "verified_from_repository",
+      "access": "public",
+      "confidence": 1.0,
+      "source": {"repository": "exroeno-code/Vexnova-main-", "path": "PRODUCT_PREVIEWS.md", "ref": "main", "evidence": "Product demonstrations table and limitations"}
+    },
+    {
+      "id": "company.offering.hotel-management",
+      "entity_id": "service.hotel-management",
+      "predicate": "availability_status",
+      "value": "proposed offering; no product demonstration build documented",
+      "status": "verified_from_repository",
+      "access": "public",
+      "confidence": 1.0,
+      "source": {"repository": "exroeno-code/Vexnova-main-", "path": "PRODUCT_PREVIEWS.md", "ref": "main", "evidence": "Hotel management systems paragraph"}
+    },
+    {
+      "id": "project.vexnova-intelligence",
+      "entity_id": "project.vexnova-intelligence",
+      "predicate": "public_status",
+      "value": "In development",
+      "status": "verified_from_repository",
+      "access": "public",
+      "confidence": 0.95,
+      "source": {"repository": "exroeno-code/exroeno-code", "path": "README.md", "ref": "main", "evidence": "Featured work table"}
+    },
+    {
+      "id": "project.vxlm",
+      "entity_id": "project.vxlm",
+      "predicate": "status",
+      "value": "early research prototype; VXLM Tiny is a pipeline test and not a capable general-purpose language model",
+      "status": "verified_from_repository",
+      "access": "public",
+      "confidence": 1.0,
+      "source": {"repository": "exroeno-code/vexnova-vxlm", "path": "README.md", "ref": "main", "evidence": "Project status section"}
+    },
+    {
+      "id": "project.skills-archive",
+      "entity_id": "project.ai-skills-vexnovalabs",
+      "predicate": "purpose",
+      "value": "Structured archive of reusable skills and workflows for AI agents, developers, researchers, traders, and builders",
+      "status": "verified_from_repository",
+      "access": "public",
+      "confidence": 1.0,
+      "source": {"repository": "exroeno-code/AI-skills-vexnovalabs", "path": "README.md", "ref": "main", "evidence": "Repository description and About section"}
+    }
+  ]
+}
