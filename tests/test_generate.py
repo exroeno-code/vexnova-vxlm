@@ -20,7 +20,6 @@ def test_generate_cli_reuses_checkpoint_loader_and_moves_model_to_device(monkeyp
         [
             "generate",
             "--checkpoint", "checkpoints/example.pt",
-            "--prompt", "A",
             "--max-new-tokens", "0",
             "--device", "cpu",
         ],
@@ -30,4 +29,5 @@ def test_generate_cli_reuses_checkpoint_loader_and_moves_model_to_device(monkeyp
 
     assert loaded == ["checkpoints/example.pt"]
     assert next(model.parameters()).device.type == "cpu"
-    assert capsys.readouterr().out.strip() == "A"
+    # The CLI's default prompt is one newline; print adds one more.
+    assert capsys.readouterr().out == "\n\n"
