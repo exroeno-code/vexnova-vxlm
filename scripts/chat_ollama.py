@@ -195,9 +195,9 @@ def main() -> int:
 
     while True:
         try:
-            prompt = input("\\nYou: ").strip()
+            prompt = input("\nYou: ").strip()
         except (EOFError, KeyboardInterrupt):
-            print("\\nSession closed.")
+            print("\nSession closed.")
             return 0
         if not prompt:
             continue
@@ -224,7 +224,7 @@ def main() -> int:
             print(f"Error: {exc}", file=sys.stderr)
             continue
         history.append({"role": "assistant", "content": answer})
-        print(f"\\nVEXNOVA: {answer}")
+        print(f"\nVEXNOVA: {answer}")
 
 
 if __name__ == "__main__":
