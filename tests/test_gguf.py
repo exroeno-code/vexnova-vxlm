@@ -105,6 +105,7 @@ def test_metadata_and_tensor_names(tmp_path):
     path = export_model(model, tmp_path / "m.gguf", "f32")
     reader = gguf.GGUFReader(str(path))
     assert reader.get_field("general.architecture").contents() == "gpt2"
+    assert reader.get_field("general.name").contents() == "VXLM"
     assert reader.get_field("gpt2.block_count").contents() == 2
     assert reader.get_field("gpt2.embedding_length").contents() == 64
     assert reader.get_field("gpt2.attention.head_count").contents() == 4

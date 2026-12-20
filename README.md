@@ -204,7 +204,9 @@ The repository now contains an initial research implementation:
    python -m scripts.train --config configs/tiny.json --resume
    ```
 
-   `max_steps` is the target total step, not the number of additional steps. Resume is rejected when the checkpoint architecture differs or the target step has already been reached.
+   `max_steps` is the target total step, not the number of additional steps. For the default `constant` schedule (used by Tiny), you can increase `max_steps` and resume to extend the run. For `cosine` (used by Small), keep `max_steps`, `lr_schedule`, `learning_rate`, `warmup_steps`, and `min_lr_ratio` identical to the checkpoint: changing the cosine horizon changes the learning-rate curve and is intentionally rejected. To run a longer cosine schedule, choose its full `max_steps` before the run starts or begin a new run with a different `run_name`. Resume also requires a matching model configuration, a valid best-checkpoint configuration (when present), and a target step that has not already been reached.
+
+   When resuming, VXLM restores the optimizer's saved moment state. Legacy one-group checkpoints are migrated to the current decay/no-decay groups while preserving the saved AdamW `betas`, `eps`, `amsgrad`, and `maximize` settings. For current checkpoints, the `weight_decay` value in the active config is reapplied to the decay group; biases, LayerNorm parameters, and embeddings remain un-decayed. The active `weight_decay` value is recorded in the next checkpoint.
 
 4. Run the tests:
 

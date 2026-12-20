@@ -11,7 +11,7 @@ def main() -> None:
     parser.add_argument("--checkpoint", default="checkpoints/vxlm-tiny.pt")
     parser.add_argument("--output", default="checkpoints/vxlm-tiny-f32.gguf")
     parser.add_argument("--dtype", choices=DTYPES, default="f32")
-    parser.add_argument("--name", default="VXLM Tiny")
+    parser.add_argument("--name", default="VXLM")
     args = parser.parse_args()
 
     path = export_checkpoint(args.checkpoint, args.output, args.dtype, args.name)

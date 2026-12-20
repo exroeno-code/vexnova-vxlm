@@ -6,6 +6,7 @@ from pathlib import Path
 import torch
 from vxlm.config import ModelConfig
 from vxlm.data import get_batch, load_tokens
+from vxlm.device import resolve_device
 from vxlm.model import VXLM
 from vxlm.schedule import get_lr
 
@@ -48,13 +49,95 @@ def _validate_settings(settings: dict) -> None:
 
     ModelConfig(block_size=settings["block_size"], n_embd=settings["n_embd"], n_head=settings["n_head"], n_layer=settings["n_layer"], dropout=settings["dropout"])
 
-def resolve_device(name: str) -> torch.device:
-    if name == "auto":
-        return torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    device = torch.device(name)
-    if device.type == "cuda" and not torch.cuda.is_available():
-        raise RuntimeError("CUDA was requested but is not available")
-    return device
+def configure_optimizer(model: VXLM, learning_rate: float, weight_decay: float) -> torch.optim.AdamW:
+    """Build GPT-style AdamW groups: decay Linear weights, not biases/norms/embeddings."""
+    embedding_parameter_ids = {
+        id(parameter)
+        for module in model.modules()
+        if isinstance(module, torch.nn.Embedding)
+        for parameter in module.parameters(recurse=False)
+    }
+    decay_parameter_ids = {
+        id(module.weight)
+        for module in model.modules()
+        if isinstance(module, torch.nn.Linear)
+        and module.weight is not None
+        and id(module.weight) not in embedding_parameter_ids
+    }
+    decay_parameters = []
+    no_decay_parameters = []
+    for parameter in model.parameters():
+        if not parameter.requires_grad:
+            continue
+        if id(parameter) in decay_parameter_ids:
+            decay_parameters.append(parameter)
+        else:
+            no_decay_parameters.append(parameter)
+
+    return torch.optim.AdamW(
+        [
+            {"params": decay_parameters, "weight_decay": weight_decay},
+            {"params": no_decay_parameters, "weight_decay": 0.0},
+        ],
+        lr=learning_rate,
+        betas=(0.9, 0.95),
+    )
+
+
+def _restore_optimizer_state(
+    optimizer: torch.optim.AdamW, saved_state: dict, model: VXLM
+) -> None:
+    """Restore current optimizer state, migrating legacy single-group checkpoints."""
+    saved_groups = saved_state.get("param_groups", [])
+    if len(saved_groups) == len(optimizer.param_groups):
+        configured_weight_decays = [
+            group["weight_decay"] for group in optimizer.param_groups
+        ]
+        optimizer.load_state_dict(saved_state)
+        # The current config is authoritative for weight decay. Loading an
+        # optimizer state restores saved param-group values, so reapply the
+        # current decay policy after restoring the moment state.
+        for group, weight_decay in zip(
+            optimizer.param_groups, configured_weight_decays
+        ):
+            group["weight_decay"] = weight_decay
+        return
+
+    # Older VXLM checkpoints used one AdamW group for every parameter. Transfer
+    # the moment state by model parameter order while retaining the new groups'
+    # weight-decay policy. Preserve state-dependent AdamW settings so the saved
+    # moments continue with the same beta, epsilon, and AMSGrad semantics.
+    if len(saved_groups) == 1 and len(optimizer.param_groups) == 2:
+        legacy_group = saved_groups[0]
+        for setting in ("betas", "eps", "amsgrad", "maximize"):
+            if setting in legacy_group:
+                optimizer.defaults[setting] = legacy_group[setting]
+                for group in optimizer.param_groups:
+                    group[setting] = legacy_group[setting]
+
+        saved_parameter_ids = legacy_group.get("params", [])
+        parameters = list(model.parameters())
+        if len(saved_parameter_ids) != len(parameters):
+            raise ValueError(
+                "Legacy optimizer checkpoint parameter count does not match the model"
+            )
+        saved_slots = saved_state.get("state", {})
+        for parameter, saved_id in zip(parameters, saved_parameter_ids):
+            slot = saved_slots.get(saved_id)
+            if slot is None:
+                continue
+            optimizer.state[parameter] = {
+                key: value.to(parameter.device)
+                if torch.is_tensor(value) and value.ndim > 0
+                else value
+                for key, value in slot.items()
+            }
+        return
+
+    raise ValueError(
+        "Checkpoint optimizer parameter groups are incompatible with this VXLM version"
+    )
+
 
 def evaluate(model, train_tokens, val_tokens, config, device):
     """Return mean train/validation loss over sampled batches."""
@@ -100,8 +183,6 @@ def main() -> None:
     lr_schedule = settings.get("lr_schedule", "constant")
     warmup_steps = settings.get("warmup_steps", 0)
     min_lr_ratio = settings.get("min_lr_ratio", 0.1)
-    if lr_schedule not in ("constant", "cosine"):
-        raise ValueError(f"Unknown lr_schedule {lr_schedule!r}; use 'constant' or 'cosine'")
     seed = settings["seed"]
     torch.manual_seed(seed)
     device = resolve_device(settings["device"])
@@ -115,7 +196,7 @@ def main() -> None:
     train_tokens, val_tokens = tokens[:split], tokens[split:]
     model_config = ModelConfig(block_size=settings["block_size"], n_embd=settings["n_embd"], n_head=settings["n_head"], n_layer=settings["n_layer"], dropout=settings["dropout"])
     model = VXLM(model_config).to(device)
-    optimizer = torch.optim.AdamW(model.parameters(), lr=settings["learning_rate"], weight_decay=settings["weight_decay"])
+    optimizer = configure_optimizer(model, settings["learning_rate"], settings["weight_decay"])
     output_dir = Path(settings["output_dir"])
     output_dir.mkdir(parents=True, exist_ok=True)
     checkpoint_path = output_dir / f"{run_name}.pt"
@@ -141,12 +222,19 @@ def main() -> None:
                 "warmup_steps": warmup_steps,
                 "min_lr_ratio": min_lr_ratio,
             }
-            if (saved_training_config.get("lr_schedule") == "cosine" or lr_schedule == "cosine") and saved_training_config != current_training_config:
+            schedule_settings_changed = any(
+                saved_training_config.get(key) != value
+                for key, value in current_training_config.items()
+            )
+            if (
+                saved_training_config.get("lr_schedule") == "cosine"
+                or lr_schedule == "cosine"
+            ) and schedule_settings_changed:
                 raise ValueError(
                     "Learning-rate schedule settings differ from the checkpoint; "
                     "resume with the original schedule and max_steps"
                 )
-        optimizer.load_state_dict(checkpoint["optimizer_state_dict"])
+        _restore_optimizer_state(optimizer, checkpoint["optimizer_state_dict"], model)
         start_step = int(checkpoint["step"])
         if start_step < 0:
             raise ValueError("Checkpoint contains an invalid training step")
@@ -158,6 +246,10 @@ def main() -> None:
             raise ValueError(f"Checkpoint is already at step {start_step}; max_steps is {settings['max_steps']}")
         if best_path.is_file():
             best_checkpoint = torch.load(best_path, map_location="cpu", weights_only=True)
+            if best_checkpoint.get("model_config") != model_config.__dict__:
+                raise ValueError(
+                    "Best checkpoint model configuration does not match the current config"
+                )
             best_metrics = best_checkpoint.get("metrics", {})
             if "val" in best_metrics:
                 best_val = best_metrics["val"]
@@ -165,6 +257,7 @@ def main() -> None:
     training_config = {
         "lr_schedule": lr_schedule,
         "learning_rate": settings["learning_rate"],
+        "weight_decay": settings["weight_decay"],
         "max_steps": settings["max_steps"],
         "warmup_steps": warmup_steps,
         "min_lr_ratio": min_lr_ratio,

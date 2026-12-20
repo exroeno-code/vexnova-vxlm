@@ -24,4 +24,27 @@ def test_load_tokens_reports_missing_file(tmp_path):
 def test_load_tokens_preserves_utf8_bytes(tmp_path):
     path = tmp_path / "corpus.txt"
     path.write_text("VXLM 🚀", encoding="utf-8")
-    assert load_tokens(path).tolist() == list("VXLM 🚀".encode("utf-8"))
+    tokens = load_tokens(path)
+    assert tokens.dtype == torch.uint8
+    assert tokens.tolist() == list("VXLM 🚀".encode("utf-8"))
+
+
+def test_load_tokens_preserves_crlf_bytes_without_newline_normalization(tmp_path):
+    path = tmp_path / "corpus.txt"
+    raw = b"first line\r\nsecond line\r\n"
+    path.write_bytes(raw)
+
+    tokens = load_tokens(path)
+
+    assert tokens.dtype == torch.uint8
+    assert bytes(tokens.tolist()) == raw
+
+
+def test_get_batch_converts_compact_byte_tokens_to_long():
+    tokens = torch.arange(10, dtype=torch.uint8)
+
+    x, y = get_batch(tokens, 2, 4, torch.device("cpu"))
+
+    assert x.dtype == torch.long
+    assert y.dtype == torch.long
+    assert torch.equal(y, x + 1)

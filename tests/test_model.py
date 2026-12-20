@@ -55,3 +55,15 @@ def test_generate_rejects_invalid_sampling_arguments():
     ):
         with pytest.raises(ValueError):
             model.generate(prompt, **kwargs)
+
+
+def test_residual_projection_weights_use_depth_scaled_initialization():
+    config = ModelConfig(block_size=16, n_embd=64, n_head=4, n_layer=4, dropout=0.0)
+    model = VXLM(config)
+    expected_std = 0.02 / (2 * config.n_layer) ** 0.5
+
+    for block in model.blocks:
+        assert block.attn.proj.weight.std().item() == pytest.approx(expected_std, rel=0.15)
+        assert block.ff.net[2].weight.std().item() == pytest.approx(expected_std, rel=0.15)
+
+    assert model.blocks[0].attn.qkv.weight.std().item() == pytest.approx(0.02, rel=0.15)
