@@ -47,15 +47,28 @@ def _run(config_path, *extra):
 
 def test_training_checkpoint_can_resume(tmp_path):
     config_path, checkpoint_path = _config(tmp_path, max_steps=2)
+    config = json.loads(config_path.read_text(encoding="utf-8"))
+    config["weight_decay"] = 0.05
+    config_path.write_text(json.dumps(config), encoding="utf-8")
     _run(config_path)
+
     first = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
     assert first["step"] == 2
     assert "optimizer_state_dict" in first
+    assert first["training_config"]["weight_decay"] == 0.05
 
-    config_path, _ = _config(tmp_path, max_steps=3)
+    config["max_steps"] = 3
+    config["weight_decay"] = 0.2
+    config_path.write_text(json.dumps(config), encoding="utf-8")
     _run(config_path, "--resume")
+
     resumed = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
     assert resumed["step"] == 3
+    assert resumed["training_config"]["weight_decay"] == 0.2
+    assert [
+        group["weight_decay"]
+        for group in resumed["optimizer_state_dict"]["param_groups"]
+    ] == [0.2, 0.0]
 
 
 def test_resume_requires_an_existing_checkpoint(tmp_path):
@@ -162,17 +175,27 @@ def test_optimizer_decays_only_linear_weights_and_uses_gpt_betas():
 
 def test_legacy_single_group_optimizer_state_migrates_on_resume():
     model = VXLM(ModelConfig(block_size=8, n_embd=16, n_head=2, n_layer=1, dropout=0.0))
-    legacy = torch.optim.AdamW(model.parameters(), lr=0.001, weight_decay=0.1)
+    legacy = torch.optim.AdamW(
+        model.parameters(),
+        lr=0.001,
+        weight_decay=0.1,
+        betas=(0.9, 0.999),
+        eps=1e-7,
+        amsgrad=True,
+    )
     tokens = torch.randint(0, 256, (2, 8))
     _, loss = model(tokens, tokens)
     loss.backward()
     legacy.step()
 
     optimizer = configure_optimizer(model, learning_rate=0.001, weight_decay=0.1)
+    assert all(group["betas"] == (0.9, 0.95) for group in optimizer.param_groups)
     _restore_optimizer_state(optimizer, legacy.state_dict(), model)
 
     assert len(optimizer.state) == len(list(model.parameters()))
-    assert optimizer.defaults["betas"] == (0.9, 0.95)
+    assert all(group["betas"] == (0.9, 0.999) for group in optimizer.param_groups)
+    assert all(group["eps"] == 1e-7 for group in optimizer.param_groups)
+    assert all(group["amsgrad"] is True for group in optimizer.param_groups)
 
 
 def test_resume_rejects_best_checkpoint_with_different_model_config(tmp_path):
