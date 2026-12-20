@@ -119,3 +119,9 @@ def test_metadata_and_tensor_names(tmp_path):
 def test_exporter_rejects_unknown_dtype(tmp_path):
     with pytest.raises(ValueError):
         export_model(_small_model(), tmp_path / "x.gguf", "int4")
+
+
+def test_default_export_name_is_model_family_not_tiny(tmp_path):
+    path = export_model(_small_model(), tmp_path / "default-name.gguf")
+    reader = gguf.GGUFReader(str(path))
+    assert reader.get_field("general.name").contents() == "VXLM"

@@ -55,3 +55,15 @@ def test_generate_rejects_invalid_sampling_arguments():
     ):
         with pytest.raises(ValueError):
             model.generate(prompt, **kwargs)
+
+
+def test_residual_output_projections_use_depth_scaled_initialization():
+    torch.manual_seed(0)
+    config = ModelConfig(block_size=8, n_embd=128, n_head=4, n_layer=4, dropout=0.0)
+    model = VXLM(config)
+    expected_std = 0.02 / (2 * config.n_layer) ** 0.5
+    for block in model.blocks:
+        for projection in (block.attn.proj, block.ff.net[2]):
+            assert projection.weight.std(unbiased=False).item() == pytest.approx(
+                expected_std, rel=0.03
+            )

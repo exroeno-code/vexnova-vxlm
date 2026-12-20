@@ -2,19 +2,19 @@
 from pathlib import Path
 import torch
 from torch import Tensor
-from .tokenizer import ByteTokenizer
 
 def load_tokens(path: str | Path) -> Tensor:
     """Read a UTF-8 corpus and return its byte-token IDs."""
     source = Path(path)
     if not source.is_file():
         raise FileNotFoundError(f"Training data file not found: {source}")
-    # Decode bytes directly rather than using text-mode newline translation;
-    # re-encoding this string must preserve the exact corpus byte stream.
-    encoded = ByteTokenizer().encode(source.read_bytes().decode("utf-8", errors="strict"))
-    if len(encoded) < 2:
+    raw = source.read_bytes()
+    raw.decode("utf-8", errors="strict")
+    if len(raw) < 2:
         raise ValueError("Training text must contain at least two UTF-8 bytes")
-    return torch.tensor(encoded, dtype=torch.long)
+    # Byte IDs are their literal byte values; keep the corpus at 1 byte/token.
+    # The bytearray gives frombuffer writable storage owned by the tensor.
+    return torch.frombuffer(bytearray(raw), dtype=torch.uint8)
 
 def get_batch(tokens: Tensor, batch_size: int, block_size: int, device: torch.device) -> tuple[Tensor, Tensor]:
     """Sample next-byte prediction batches from a one-dimensional token tensor."""
@@ -30,4 +30,6 @@ def get_batch(tokens: Tensor, batch_size: int, block_size: int, device: torch.de
     starts = torch.randint(len(tokens) - block_size, (batch_size,))
     x = torch.stack([tokens[i:i + block_size] for i in starts])
     y = torch.stack([tokens[i + 1:i + block_size + 1] for i in starts])
-    return x.to(device), y.to(device)
+    # Embedding and cross-entropy kernels expect int64 indices; cast only the
+    # sampled minibatches so the full corpus stays compact in host memory.
+    return x.to(device=device, dtype=torch.long), y.to(device=device, dtype=torch.long)

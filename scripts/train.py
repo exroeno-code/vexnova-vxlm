@@ -10,6 +10,8 @@ from vxlm.model import VXLM
 from vxlm.provenance import build_run_metadata, validate_corpus, validate_resume_metadata
 from vxlm.schedule import get_lr
 
+ADAMW_BETAS = (0.9, 0.95)
+
 
 def _validate_settings(settings: dict) -> None:
     if not isinstance(settings, dict):
@@ -80,6 +82,31 @@ def evaluate(model, train_tokens, val_tokens, config, device):
     model.train(was_training)
     return results
 
+
+def build_optimizer(model: torch.nn.Module, settings: dict) -> torch.optim.AdamW:
+    """Build AdamW with GPT-style betas and no decay on biases/norms/embeddings."""
+    decay, no_decay = [], []
+    for name, parameter in model.named_parameters():
+        lowered_name = name.lower()
+        if (
+            parameter.ndim < 2
+            or "embedding" in lowered_name
+            or "norm" in lowered_name
+            or ".ln" in lowered_name
+        ):
+            no_decay.append(parameter)
+        else:
+            decay.append(parameter)
+    return torch.optim.AdamW(
+        [
+            {"params": decay, "weight_decay": settings["weight_decay"]},
+            {"params": no_decay, "weight_decay": 0.0},
+        ],
+        lr=settings["learning_rate"],
+        betas=ADAMW_BETAS,
+    )
+
+
 def save_checkpoint(path: Path, model, optimizer, step: int, model_config, metrics, seed: int, training_config: dict, run_metadata: dict):
     """Write atomically so interruption cannot leave a partial checkpoint."""
     payload = {
@@ -117,8 +144,6 @@ def main() -> None:
     lr_schedule = settings.get("lr_schedule", "constant")
     warmup_steps = settings.get("warmup_steps", 0)
     min_lr_ratio = settings.get("min_lr_ratio", 0.1)
-    if lr_schedule not in ("constant", "cosine"):
-        raise ValueError(f"Unknown lr_schedule {lr_schedule!r}; use 'constant' or 'cosine'")
     seed = settings["seed"]
     torch.manual_seed(seed)
     device = resolve_device(settings["device"])
@@ -145,7 +170,7 @@ def main() -> None:
 
     model_config = ModelConfig(block_size=settings["block_size"], n_embd=settings["n_embd"], n_head=settings["n_head"], n_layer=settings["n_layer"], dropout=settings["dropout"])
     model = VXLM(model_config).to(device)
-    optimizer = torch.optim.AdamW(model.parameters(), lr=settings["learning_rate"], weight_decay=settings["weight_decay"])
+    optimizer = build_optimizer(model, settings)
     output_dir = Path(settings["output_dir"])
     output_dir.mkdir(parents=True, exist_ok=True)
     checkpoint_path = output_dir / f"{run_name}.pt"
@@ -189,6 +214,9 @@ def main() -> None:
             raise ValueError(f"Checkpoint is already at step {start_step}; max_steps is {settings['max_steps']}")
         if best_path.is_file():
             best_checkpoint = torch.load(best_path, map_location="cpu", weights_only=True)
+            if best_checkpoint.get("model_config") != model_config.__dict__:
+                raise ValueError("Best checkpoint model configuration does not match the current config")
+            validate_resume_metadata(best_checkpoint.get("run_metadata"), run_metadata)
             best_metrics = best_checkpoint.get("metrics", {})
             if "val" in best_metrics:
                 best_val = best_metrics["val"]
@@ -199,6 +227,8 @@ def main() -> None:
         "max_steps": settings["max_steps"],
         "warmup_steps": warmup_steps,
         "min_lr_ratio": min_lr_ratio,
+        "weight_decay": settings["weight_decay"],
+        "optimizer_betas": list(ADAMW_BETAS),
     }
     print(f"Training VXLM on {device}; parameters: {sum(p.numel() for p in model.parameters()):,}; starting step: {start_step}")
     print(f"Corpus: {corpus_info['corpus_bytes']} bytes; SHA-256: {corpus_info['corpus_sha256']}")

@@ -72,7 +72,7 @@ def _tensor_plan(dtype: str, array: np.ndarray, *, keep_f32: bool):
 
 
 def export_model(
-    model: VXLM, output_path: str | Path, dtype: str = "f32", name: str = "VXLM Tiny"
+    model: VXLM, output_path: str | Path, dtype: str = "f32", name: str = "VXLM"
 ) -> Path:
     """Write ``model`` to ``output_path`` as a GGUF file and return the path."""
     if dtype not in DTYPES:
@@ -156,7 +156,7 @@ def export_checkpoint(
     checkpoint_path: str | Path,
     output_path: str | Path,
     dtype: str = "f32",
-    name: str = "VXLM Tiny",
+    name: str = "VXLM",
 ) -> Path:
     """Convert a ``scripts/train.py`` checkpoint into a GGUF file."""
     return export_model(load_checkpoint_model(checkpoint_path), output_path, dtype, name)

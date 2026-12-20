@@ -80,6 +80,7 @@ class VXLM(nn.Module):
         self.lm_head = nn.Linear(self.config.n_embd, self.config.vocab_size, bias=False)
         self.lm_head.weight = self.token_embedding.weight
         self.apply(self._init_weights)
+        self._init_residual_projections()
 
     @staticmethod
     def _init_weights(module: nn.Module) -> None:
@@ -92,6 +93,13 @@ class VXLM(nn.Module):
                 nn.init.zeros_(module.bias)
         elif isinstance(module, nn.Embedding):
             nn.init.normal_(module.weight, mean=0.0, std=0.02)
+
+    def _init_residual_projections(self) -> None:
+        """Scale residual-branch outputs as in GPT-2's depth-aware init."""
+        std = 0.02 / math.sqrt(2 * self.config.n_layer)
+        for block in self.blocks:
+            nn.init.normal_(block.attn.proj.weight, mean=0.0, std=std)
+            nn.init.normal_(block.ff.net[2].weight, mean=0.0, std=std)
 
     def forward(
         self, idx: torch.Tensor, targets: torch.Tensor | None = None

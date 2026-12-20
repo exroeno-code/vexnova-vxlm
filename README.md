@@ -204,13 +204,13 @@ The repository now contains an initial research implementation:
    python -m scripts.train --config configs/tiny.json
    ```
 
-   Training checkpoints are written atomically to `checkpoints/vxlm-tiny.pt` and include optimizer state and run provenance: corpus and manifest hashes, corpus byte/token counts, split sizes, config hash, source revision and code fingerprint, runtime versions, and dirty-tree status. To continue an interrupted run, keep the corpus, manifest, source code, and training settings unchanged; increase only `max_steps` in the JSON config, then run:
+   Training checkpoints are written atomically to `checkpoints/vxlm-tiny.pt` and include optimizer state and run provenance: corpus and manifest hashes, corpus byte/token counts, split sizes, config hash, source revision and code fingerprint, runtime versions, and dirty-tree status. To extend an interrupted **constant-schedule** run, keep the corpus, manifest, source code, and training settings unchanged; increase only `max_steps` in the JSON config, then run:
 
    ```bash
    python -m scripts.train --config configs/tiny.json --resume
    ```
 
-   `max_steps` is the target total step, not the number of additional steps. Resume is rejected when the checkpoint architecture, corpus/manifest, Python source, or tracked training settings differ, or when the target step has already been reached. Legacy checkpoints without run provenance cannot be resumed by the updated trainer. With a cosine schedule, increasing `max_steps` changes the remaining decay horizon; record that change when comparing experiments.
+   `max_steps` is the target total step, not the number of additional steps. Resume is rejected when the checkpoint architecture, corpus/manifest, Python source, or tracked training settings differ, or when the target step has already been reached. Legacy checkpoints without run provenance cannot be resumed by the updated trainer. **Cosine-schedule runs must be resumed with their original `max_steps` and schedule settings**; changing the horizon would alter the learning-rate trajectory, and the trainer rejects that change. A completed cosine run cannot be extended by this resume path; start a separate run instead.
 
 4. Run the tests:
 

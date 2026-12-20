@@ -2,6 +2,7 @@ import json
 import hashlib
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 import torch
@@ -71,6 +72,8 @@ def test_training_checkpoint_can_resume(tmp_path):
         (tmp_path / "corpus.txt").read_bytes()
     ).hexdigest()
     assert first["run_metadata"]["source"]["python_source_sha256"]
+    assert first["training_config"]["optimizer_betas"] == [0.9, 0.95]
+    assert first["training_config"]["weight_decay"] == 0.0
 
     config_path, _ = _config(tmp_path, max_steps=3)
     _run(config_path, "--resume")
@@ -152,3 +155,54 @@ def test_cosine_resume_schedule_settings_are_recorded(tmp_path):
     )
     assert result.returncode != 0
     assert "Learning-rate schedule settings differ" in result.stderr
+
+
+def test_resume_rejects_best_checkpoint_for_a_different_model_config(tmp_path):
+    config_path, checkpoint_path = _config(tmp_path, max_steps=2)
+    _run(config_path)
+    best_path = checkpoint_path.with_name("vxlm-tiny-best.pt")
+    best_checkpoint = torch.load(best_path, map_location="cpu", weights_only=True)
+    best_checkpoint["model_config"]["n_layer"] += 1
+    torch.save(best_checkpoint, best_path)
+
+    config = json.loads(config_path.read_text(encoding="utf-8"))
+    config["max_steps"] = 3
+    config_path.write_text(json.dumps(config), encoding="utf-8")
+    result = subprocess.run(
+        [sys.executable, "-m", "scripts.train", "--config", str(config_path), "--resume"],
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode != 0
+    assert "Best checkpoint model configuration does not match" in result.stderr
+
+
+def test_optimizer_uses_gpt_betas_and_no_decay_for_bias_norm_and_embeddings():
+    import scripts.train as train
+
+    assert callable(getattr(train, "build_optimizer", None)), "build_optimizer should be exposed"
+    from vxlm.config import ModelConfig
+    from vxlm.model import VXLM
+
+    model = VXLM(ModelConfig(block_size=8, n_embd=16, n_head=2, n_layer=1, dropout=0.0))
+    optimizer = train.build_optimizer(
+        model, {"learning_rate": 1e-3, "weight_decay": 0.1}
+    )
+    assert optimizer.defaults["betas"] == (0.9, 0.95)
+    decayed = {id(p) for group in optimizer.param_groups if group["weight_decay"] for p in group["params"]}
+    not_decayed = {id(p) for group in optimizer.param_groups if not group["weight_decay"] for p in group["params"]}
+    named = dict(model.named_parameters())
+    assert id(named["blocks.0.attn.qkv.weight"]) in decayed
+    for name in (
+        "token_embedding.weight",
+        "position_embedding.weight",
+        "blocks.0.ln1.weight",
+        "blocks.0.attn.qkv.bias",
+        "final_norm.weight",
+    ):
+        assert id(named[name]) in not_decayed
+
+
+def test_readme_explains_cosine_schedule_resume_constraint():
+    readme = Path("README.md").read_text(encoding="utf-8")
+    assert "Cosine-schedule runs must be resumed with their original `max_steps`" in readme
