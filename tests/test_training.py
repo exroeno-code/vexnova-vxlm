@@ -147,6 +147,31 @@ def test_cosine_resume_schedule_settings_are_recorded(tmp_path):
     assert "Learning-rate schedule settings differ" in result.stderr
 
 
+def test_cosine_resume_allows_weight_decay_config_change(tmp_path):
+    config_path, checkpoint_path = _config(tmp_path, max_steps=2)
+    config = json.loads(config_path.read_text(encoding="utf-8"))
+    config.update({"lr_schedule": "cosine", "weight_decay": 0.05})
+    config_path.write_text(json.dumps(config), encoding="utf-8")
+    _run(config_path)
+
+    checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
+    assert checkpoint["training_config"]["weight_decay"] == 0.05
+    checkpoint["step"] = 1  # Simulate an interruption before the final step.
+    torch.save(checkpoint, checkpoint_path)
+
+    config["weight_decay"] = 0.2
+    config_path.write_text(json.dumps(config), encoding="utf-8")
+    _run(config_path, "--resume")
+
+    resumed = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
+    assert resumed["step"] == 2
+    assert resumed["training_config"]["weight_decay"] == 0.2
+    assert [
+        group["weight_decay"]
+        for group in resumed["optimizer_state_dict"]["param_groups"]
+    ] == [0.2, 0.0]
+
+
 def test_optimizer_decays_only_linear_weights_and_uses_gpt_betas():
     model = VXLM(ModelConfig(block_size=8, n_embd=16, n_head=2, n_layer=1))
     optimizer = configure_optimizer(model, learning_rate=0.001, weight_decay=0.1)
