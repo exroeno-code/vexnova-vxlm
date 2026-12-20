@@ -207,6 +207,7 @@ def test_legacy_single_group_optimizer_state_migrates_on_resume():
         betas=(0.9, 0.999),
         eps=1e-7,
         amsgrad=True,
+        maximize=True,
     )
     tokens = torch.randint(0, 256, (2, 8))
     _, loss = model(tokens, tokens)
@@ -221,6 +222,7 @@ def test_legacy_single_group_optimizer_state_migrates_on_resume():
     assert all(group["betas"] == (0.9, 0.999) for group in optimizer.param_groups)
     assert all(group["eps"] == 1e-7 for group in optimizer.param_groups)
     assert all(group["amsgrad"] is True for group in optimizer.param_groups)
+    assert all(group["maximize"] is True for group in optimizer.param_groups)
 
 
 def test_resume_rejects_best_checkpoint_with_different_model_config(tmp_path):
