@@ -142,7 +142,7 @@ Large datasets, model weights, checkpoints, credentials, and other generated art
 | GGUF export | Implemented (f32, f16, q8_0); checked against a numpy reference; the q8_0 file of the 1000-step checkpoint loads and generates in the llama.cpp web server (f32 and f16 not yet tried there) |
 | Trained VXLM weights | A 1000-step research checkpoint exists locally; not published and not a usable model |
 | Native VXLM inference/chat API | Not implemented; `scripts/generate.py` samples text from a checkpoint only |
-| Local assistant runtime | Experimental Ollama client for upstream Qwen3 1.7B; not a VXLM-trained model |
+
 
 This table is intentionally conservative and should be updated only when work is actually completed and verified.
 
@@ -303,20 +303,3 @@ Open the [VXLM Tiny Colab notebook](notebooks/VXLM_Tiny_Colab.ipynb) for the sta
 The notebook uses the small public-domain Shakespeare corpus for a first pipeline test and runs 500 training steps with the tiny configuration. The resulting checkpoint is saved in the Colab runtime at `checkpoints/vxlm-tiny.pt`; download it from Colab's Files panel to keep it after the runtime disconnects.
 
 This is a first smoke-test experiment. A successful run confirms that the training pipeline executes; it does not establish production quality or broad language ability.
-
-
-## 10. Local assistant runtime (experimental)
-
-The repository includes a separate local chat path using the upstream Qwen3 1.7B model through Ollama. This provides a practical way to ask questions while VXLM Tiny remains a from-scratch research experiment. The Qwen3 weights were pretrained and post-trained upstream; they are not VXLM-trained weights and must not be described as a model trained by VEXNOVA.
-
-**Windows quick start:** install Ollama, then run these commands from the repository root:
-
-```powershell
-ollama pull qwen3:1.7b
-ollama create vexnova-assistant -f Modelfile.vexnova
-python -m scripts.chat_ollama
-```
-
-The client includes a VEXNOVA assistant system prompt, bounded conversation history, local-only Ollama endpoint validation, and configurable context/response limits. It uses the loopback API at http://127.0.0.1:11434 and does not send prompts to a remote endpoint by default. An optional read-only connection to VEXNOVA Intelligence retrieves source-cited company knowledge over HTTPS; it never grants the chat client knowledge write or import access.
-
-See [the complete local assistant guide](docs/local-assistant.md) and [Company Knowledge Connection](https://github.com/exroeno-code/vexnova-ai/blob/main/docs/COMPANY_KNOWLEDGE_CONNECTION.md) for setup, tests and limitations. This path is not a VEXNOVA fine-tuned release; it retrieves approved company documents at runtime.
