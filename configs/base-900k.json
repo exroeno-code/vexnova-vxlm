@@ -1,0 +1,21 @@
+{
+  "seed": 42,
+  "device": "auto",
+  "run_name": "vxlm-base-900k",
+  "data_path": "data/train.txt",
+  "output_dir": "checkpoints",
+  "batch_size": 24,
+  "block_size": 256,
+  "max_steps": 50000,
+  "eval_interval": 500,
+  "eval_batches": 40,
+  "learning_rate": 0.0006,
+  "lr_schedule": "cosine",
+  "warmup_steps": 1000,
+  "min_lr_ratio": 0.1,
+  "weight_decay": 0.1,
+  "n_embd": 136,
+  "n_head": 4,
+  "n_layer": 4,
+  "dropout": 0.1
+}
