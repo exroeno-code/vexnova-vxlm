@@ -1,0 +1,23 @@
+{
+  "seed": 42,
+  "device": "auto",
+  "run_name": "vxlm-medium-test",
+  "data_path": "data/train_public_domain.txt",
+  "tokenizer_path": null,
+  "output_dir": "checkpoints",
+  "batch_size": 32,
+  "block_size": 512,
+  "max_steps": 100,
+  "eval_interval": 10,
+  "eval_batches": 10,
+  "learning_rate": 0.0006,
+  "lr_schedule": "constant",
+  "warmup_steps": 0,
+  "min_lr_ratio": 0.1,
+  "weight_decay": 0.1,
+  "grad_clip": 1.0,
+  "n_embd": 512,
+  "n_head": 8,
+  "n_layer": 8,
+  "dropout": 0.1
+}

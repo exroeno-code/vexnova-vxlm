@@ -237,6 +237,12 @@ After 1000 steps the model produces Shakespeare-like letter patterns and some re
 
 On a CPU-only machine, expect training time to scale with the hardware. For anything larger than a few million parameters, use a GPU (see the Colab notebook below).
 
+### VEXNOVA LABS corpus run (CPU, 300 steps)
+
+A follow-up CPU run trained the same 0.84M-parameter VXLM Tiny on the VEXNOVA LABS corpus (about 16.2 MB of public VEXNOVA documentation and code text). It resumed from a 50-step quick-demo checkpoint and ran 250 more steps at batch size 16, context 128, learning rate 3e-4. Validation loss fell from 3.2456 at step 50 to **2.7125 at step 300** (uniform guessing is 5.55 nats/byte). The run took about 10.5 minutes on CPU and exported `checkpoints/vxlm-vexnova-full-{q8_0,f16,f32}.gguf`. All three exports were checked against the PyTorch model with `vxlm/gguf_check.py`: f32 max relative error 2.3e-6, f16 8.2e-4, q8_0 1.6e-2, with 100% top-1 next-token agreement.
+
+The output still consists of VEXNOVA-flavoured byte patterns rather than coherent sentences. This is expected at 842K parameters and 300 steps; treat it as a pipeline and data-pipeline test, not a usable assistant.
+
 ### Longer run: `configs/small.json`
 
 [Open the VXLM Small Colab notebook](notebooks/VXLM_Small_Colab.ipynb) for a guided GPU training and GGUF export workflow.
@@ -272,6 +278,19 @@ The documented current Q8_0 artifact profile is in the [VXLM Tiny GGUF model car
 `--dtype` is `f32` (about 3.3 MiB), `f16` (about 1.7 MiB) or `q8_0` (about 0.9 MiB).
 
 VXLM is a GPT-2 style network, so the file uses llama.cpp's `gpt2` architecture. The vocabulary is the 256 bytes written in GPT-2's byte-to-unicode alphabet, so token ID `i` is byte `i`, with a single placeholder merge that never changes tokenization.
+
+### Image input (experimental)
+
+Because VXLM's vocabulary is exactly the 256 byte values, an image can be offered to the model as grayscale pixel bytes: each resized pixel value (0–255) becomes one token. `vxlm/image.py` converts an image with Pillow into a thumbnail that fits the model's context (for the 128-byte context this is an 8×16 image, 128 tokens). Run it with:
+
+```bash
+python -m scripts.read_image --checkpoint checkpoints/vxlm-vexnova-full.pt \
+    --image path/to/image.png --max-new-tokens 60 --device cpu
+```
+
+The script prints an ASCII preview of the encoded thumbnail and the model's top-5 next-byte predictions, or continues generating bytes after the image context when `--max-new-tokens` is positive.
+
+This is a byte-level bridge, not a trained vision encoder. The model can consume image bytes as context and produce predictions conditioned on them, but the checkpoints above were trained on text only, so those predictions are not meaningful image understanding. Training a genuinely multimodal VXLM would require an image encoder or paired image-text training data.
 
 ### Current Q8_0 artifact profile
 
