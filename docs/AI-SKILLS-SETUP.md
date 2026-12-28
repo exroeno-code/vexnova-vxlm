@@ -2,7 +2,7 @@
 
 ## Source of truth
 
-The canonical skills archive is https://github.com/exroeno-code/AI-skills-vexnovalabs on `main`. At the time these project instructions were added, the live index contained 284 `SKILL.md` links and the complete recursive Git tree contained 284 `SKILL.md` files (`truncated=false`); re-count before quoting this in future work.
+The canonical skills archive is https://github.com/exroeno-code/Vexnovalabs-A-Skills on `main`. At the time these project instructions were added, the live index contained 352 `SKILL.md` links and the complete recursive Git tree contained 352 `SKILL.md` files (`truncated=false`); re-count before quoting this in future work.
 
 Keep the archive connected or otherwise accessible to the target AI environment. Use it as a searchable catalogue and read the selected skill bodies when needed. Do not load all skill bodies into every conversation.
 
@@ -29,7 +29,7 @@ Official Manus guide: https://help.manus.im/en/articles/14753565-how-to-share-an
 
 Add the contents of `CHATGPT.md` to the **Project instructions** for the ChatGPT Project used for VXLM. This applies the workflow to chats in that Project when the instructions are loaded. It does not change account-wide instructions or unrelated projects/chats. A global rule requires the user to update ChatGPT's account-level custom instructions separately; this repository cannot do that.
 
-## Why not install all 284 as active skills?
+## Why not install all 352 as active skills?
 
 The archive should remain available as a source catalogue, but agents should activate only task-relevant skills. The policy explicitly requires selective loading of full skill bodies. Some imported skills are reference-only, depend on missing upstream runtimes or assets, or carry license restrictions. Review each package before importing or enabling it; never assume a present `SKILL.md` means the workflow is fully installed or safe to execute.
 

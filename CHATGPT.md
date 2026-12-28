@@ -5,8 +5,8 @@
 Before any substantive VXLM task or task-specific answer:
 
 1. Inspect the current VXLM repository, README, source files, configs, tests, and relevant uploaded resources.
-2. Access https://github.com/exroeno-code/AI-skills-vexnovalabs at current `main`.
-3. Read the complete `README.md`, `docs/VEXNOVA-WORKSPACE-INSTRUCTIONS.md`, `docs/VEXNOVA-AGENT-GUARDRAILS.md`, `docs/AI-SKILLS-POLICY.md`, `docs/SKILL_INDEX.md`, and this project's `AGENTS.md` and `CHATGPT.md`.
+2. Access https://github.com/exroeno-code/Vexnovalabs-A-Skills at current `main`.
+3. Read the complete `README.md`, `docs/UNIVERSAL-AGENT-RULE.md`, `docs/VEXNOVA-WORKSPACE-INSTRUCTIONS.md`, `docs/VEXNOVA-AGENT-GUARDRAILS.md`, `docs/AI-SKILLS-POLICY.md`, `docs/SKILL_INDEX.md`, and this project's `AGENTS.md` and `CHATGPT.md`.
 4. Always read and apply `ai-agent-engineering/vexnova-skill-routing-and-verification/SKILL.md`.
 5. Search the complete skill index, select the narrow relevant specialists and required support skills, read each selected `SKILL.md` completely, and inspect required references. Before importing/installing/adapting skills, read `ai-security/skill-supply-chain-security/SKILL.md`.
 6. Briefly name selected skills before substantive work. Apply them, verify the result, and finish with exact skills used, checks performed, and limitations.
