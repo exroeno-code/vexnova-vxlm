@@ -1,0 +1,6 @@
+---
+description: Mandatory VEXNOVA skills-first rule for VXLM
+alwaysApply: true
+---
+
+Before any substantive task, read root `AGENTS.md` completely and inspect VXLM project state. Access https://github.com/exroeno-code/Vexnovalabs-A-Skills on current `main`; read its `docs/UNIVERSAL-AGENT-RULE.md`, policy, full index, mandatory routing skill, and every selected specialist skill completely. Apply the VXLM-specific safeguards. Pass this gate to delegated agents. If archive access fails, stop and report the blocker.

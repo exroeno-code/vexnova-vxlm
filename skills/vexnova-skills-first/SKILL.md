@@ -9,7 +9,7 @@ Use this skill before every substantive task-specific answer or action in a VEXN
 
 ## Required sources
 
-Canonical skills archive: https://github.com/exroeno-code/AI-skills-vexnovalabs (latest `main`).
+Canonical skills archive: https://github.com/exroeno-code/Vexnovalabs-A-Skills (latest `main`).
 
 Before acting, inspect the active project repository, its instructions, README, configuration, tests, user-provided files, and other source-of-truth resources. Then read the complete current versions of:
 
